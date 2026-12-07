@@ -57,7 +57,7 @@ router.get("/", async (req, res, next) => {
         description: r.description,
         categoryId: r.categoryId,
         categoryName: r.categoryName || undefined,
-        currentStock: r.currentStock ?? 999,
+        currentStock: r.currentStock ?? 0,
         isActive: r.isActive,
       },
     }));
@@ -101,7 +101,7 @@ router.post("/", async (req, res, next) => {
       .where(eq(inventory.productId, productId))
       .limit(1);
 
-    const maxStock = inv?.currentStock ?? 999;
+    const maxStock = inv?.currentStock ?? 0;
     if (maxStock <= 0) {
       return next(badRequest("Product is out of stock"));
     }

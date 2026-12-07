@@ -81,6 +81,7 @@ router.get("/:id", requireAuth, async (req, res, next) => {
         quantity: orderDetails.quantity,
         unitPrice: orderDetails.unitPrice,
         productName: product.productName,
+        imageUrl: product.imageUrl,
       })
       .from(orderDetails)
       .leftJoin(product, eq(orderDetails.productId, product.productId))
