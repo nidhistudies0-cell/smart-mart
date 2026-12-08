@@ -1,9 +1,22 @@
 "use client";
 
-import React from "react";
+import React, { useMemo, useSyncExternalStore } from "react";
 import { Product, ViewMode } from "@/types/store";
 import { ProductCard } from "./ProductCard";
 import { SearchX, RotateCcw } from "lucide-react";
+import Masonry from "@/components/ui/Masonry";
+
+/** Height-to-width ratios the masonry tiles cycle through. Keyed by product id so a card keeps its shape across filters. */
+const TILE_RATIOS = [1.35, 1.6, 1.45, 1.75, 1.3, 1.55];
+
+const SMALL_SCREEN = "(max-width: 639px)";
+const subscribe = (onChange: () => void) => {
+  const query = window.matchMedia(SMALL_SCREEN);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+};
+const useSmallScreen = () =>
+  useSyncExternalStore(subscribe, () => window.matchMedia(SMALL_SCREEN).matches, () => false);
 
 interface ProductGridProps {
   products: Product[];
@@ -31,7 +44,7 @@ export function ProductGrid({
             No products match your criteria
           </h3>
           <p className="text-sm text-stone-500 font-normal">
-            Try adjusting your category, price range, or availability filter to find what you're looking for.
+            Try adjusting your category, price range, or availability filter to find what you&apos;re looking for.
           </p>
         </div>
         {onResetFilters && (
@@ -65,18 +78,52 @@ export function ProductGrid({
     );
   }
 
-  // 5 columns on wide desktop (xl:grid-cols-5) matching screenshot!
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5">
-      {products.map((product) => (
+    <MasonryGrid products={products} onAddToCart={onAddToCart} onToggleFavorite={onToggleFavorite} />
+  );
+}
+
+function MasonryGrid({
+  products,
+  onAddToCart,
+  onToggleFavorite,
+}: Pick<ProductGridProps, "products" | "onAddToCart" | "onToggleFavorite">) {
+  const small = useSmallScreen();
+
+  const items = useMemo(
+    () =>
+      products.map((product) => ({
+        id: product.productId,
+        img: product.imageUrl,
+        alt: product.productName,
+        width: 100,
+        height: Math.round(100 * TILE_RATIOS[product.productId % TILE_RATIOS.length]),
+        product,
+      })),
+    [products]
+  );
+
+  return (
+    <Masonry
+      items={items}
+      columnWidth={small ? 150 : 210}
+      gap={small ? 12 : 18}
+      radius={24}
+      animateFrom="bottom"
+      stagger={0.04}
+      hoverEffect="none"
+      captions="none"
+      lightbox={false}
+      draggable={false}
+      renderTile={(item) => (
         <ProductCard
-          key={product.productId}
-          product={product}
+          product={item.product}
           viewMode="grid"
+          fill
           onAddToCart={onAddToCart}
           onToggleFavorite={onToggleFavorite}
         />
-      ))}
-    </div>
+      )}
+    />
   );
 }

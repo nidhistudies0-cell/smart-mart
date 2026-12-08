@@ -21,53 +21,62 @@ import {
   Banknote,
 } from "lucide-react";
 import { Navbar } from "@/components/store/Navbar";
-import { useCart, OrderDetails } from "@/context/CartContext";
+import { fetchApi, ApiError } from "@/lib/api";
+import { PLACEHOLDER_IMAGE } from "@/lib/product-mapper";
 import { formatINR } from "@/lib/format";
+
+interface ApiOrder {
+  orderId: number;
+  orderDate: string;
+  orderStatus: string;
+  totalAmount: string;
+  shippingAddress: string | null;
+  customerName: string | null;
+  items: {
+    orderDetailId: number;
+    productId: number;
+    quantity: number;
+    unitPrice: string;
+    productName: string | null;
+    imageUrl: string | null;
+  }[];
+  payment: { paymentMethod: string; paymentStatus: string; amount: string } | null;
+}
+
+const PAYMENT_LABELS: Record<string, string> = {
+  UPI: "UPI",
+  Card: "Card",
+  NetBanking: "Net Banking",
+  Wallet: "Wallet",
+  Cash: "Cash on Delivery",
+};
 
 export default function OrderSuccessPage() {
   const params = useParams();
-  const orderId = (params?.orderId as string) || "SM-2026-1042";
-  const { getOrderById } = useCart();
-  const [order, setOrder] = useState<OrderDetails | null>(null);
+  const orderId = params?.orderId as string;
+  const [apiOrder, setApiOrder] = useState<ApiOrder | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Attempt to load order by ID from localStorage
-    const loadedOrder = getOrderById(orderId);
-    if (loadedOrder) {
-      setOrder(loadedOrder);
-    } else {
-      // Fallback sample order if direct link is opened
-      setOrder({
-        orderId: orderId,
-        orderDate: new Date().toLocaleDateString("en-IN", {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
-        items: [],
-        itemCount: 4,
-        subtotal: 855,
-        deliveryFee: 40,
-        discount: 0,
-        total: 895,
-        shippingAddress: {
-          fullName: "Juhi Gupta",
-          phoneNumber: "9876543210",
-          addressLine: "TT Block, Room 307, VIT Vellore",
-          city: "Vellore",
-          state: "Tamil Nadu",
-          pincode: "632014",
-          addressType: "hostel",
-        },
-        paymentMethod: "upi",
-        paymentStatus: "paid",
-      });
-    }
-    setLoading(false);
-  }, [orderId, getOrderById]);
+    let active = true;
+    fetchApi<ApiOrder>(`/api/orders/${orderId}`)
+      .then((data) => active && setApiOrder(data))
+      .catch((err: unknown) => {
+        if (!active) return;
+        setError(
+          err instanceof ApiError && err.status === 404
+            ? "We couldn't find this order."
+            : err instanceof Error
+            ? err.message
+            : "Failed to load order"
+        );
+      })
+      .finally(() => active && setLoading(false));
+    return () => {
+      active = false;
+    };
+  }, [orderId]);
 
   if (loading) {
     return (
@@ -77,7 +86,49 @@ export default function OrderSuccessPage() {
     );
   }
 
-  const isCOD = order?.paymentMethod === "cod";
+  if (error || !apiOrder) {
+    return (
+      <div className="min-h-screen flex flex-col bg-[#FAF7F2] text-stone-900">
+        <Navbar />
+        <main className="flex-1 flex flex-col items-center justify-center text-center px-4 gap-4">
+          <p className="text-stone-700 font-semibold">{error ?? "Order not found"}</p>
+          <Link href="/orders" className="text-sm font-bold text-[#1E4D38] underline">
+            View your orders
+          </Link>
+        </main>
+      </div>
+    );
+  }
+
+  const items = apiOrder.items.map((it) => ({
+    productId: it.productId,
+    productName: it.productName ?? `Product #${it.productId}`,
+    imageUrl: it.imageUrl || PLACEHOLDER_IMAGE,
+    price: Number(it.unitPrice),
+    quantity: it.quantity,
+  }));
+  const subtotal = items.reduce((acc, it) => acc + it.price * it.quantity, 0);
+  const total = Number(apiOrder.totalAmount);
+  const order = {
+    orderId: apiOrder.orderId,
+    orderDate: new Date(apiOrder.orderDate).toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
+    paymentMethod: apiOrder.payment?.paymentMethod ?? "",
+    paymentStatus: apiOrder.payment?.paymentStatus ?? "Pending",
+    customerName: apiOrder.customerName ?? "",
+    shippingAddress: apiOrder.shippingAddress ?? "",
+    items,
+    subtotal,
+    deliveryFee: Math.max(0, total - subtotal),
+    total,
+  };
+
+  const isCOD = order.paymentMethod === "Cash";
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF7F2] text-stone-900 selection:bg-[#D3E2D3] selection:text-[#1A4731]">
@@ -121,7 +172,7 @@ export default function OrderSuccessPage() {
         </div>
 
         {/* Order Details & Summary Sections */}
-        {order && (
+        {(
           <div className="mt-6 space-y-6">
             
             {/* Quick Metadata 4-Grid */}
@@ -156,11 +207,11 @@ export default function OrderSuccessPage() {
 
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-xl bg-[#FAF5EE] text-[#1E4D38] flex items-center justify-center shrink-0">
-                  {order.paymentMethod === "upi" ? (
+                  {order.paymentMethod === "UPI" ? (
                     <Smartphone className="w-4 h-4" />
-                  ) : order.paymentMethod === "card" ? (
+                  ) : order.paymentMethod === "Card" ? (
                     <CreditCard className="w-4 h-4" />
-                  ) : order.paymentMethod === "netbanking" ? (
+                  ) : order.paymentMethod === "NetBanking" ? (
                     <Building className="w-4 h-4" />
                   ) : (
                     <Banknote className="w-4 h-4" />
@@ -170,8 +221,8 @@ export default function OrderSuccessPage() {
                   <span className="block text-[11px] text-stone-400 font-medium">
                     Payment Method
                   </span>
-                  <span className="text-xs sm:text-sm font-bold text-stone-900 uppercase truncate block">
-                    {order.paymentMethod}
+                  <span className="text-xs sm:text-sm font-bold text-stone-900 truncate block">
+                    {PAYMENT_LABELS[order.paymentMethod] ?? (order.paymentMethod || "—")}
                   </span>
                 </div>
               </div>
@@ -189,7 +240,7 @@ export default function OrderSuccessPage() {
                       isCOD ? "text-amber-700" : "text-[#1E4D38]"
                     }`}
                   >
-                    {isCOD ? "Due on Delivery" : "Paid (Demo)"}
+                    {isCOD && order.paymentStatus === "Pending" ? "Due on Delivery" : order.paymentStatus}
                   </span>
                 </div>
               </div>
@@ -207,17 +258,10 @@ export default function OrderSuccessPage() {
                   </h3>
                 </div>
                 <div className="text-xs sm:text-sm space-y-1 text-stone-700">
-                  <p className="font-bold text-stone-900">
-                    {order.shippingAddress.fullName}
-                  </p>
-                  <p>{order.shippingAddress.addressLine}</p>
-                  <p>
-                    {order.shippingAddress.city},{" "}
-                    {order.shippingAddress.state} - {order.shippingAddress.pincode}
-                  </p>
-                  <p className="text-stone-500 pt-1">
-                    Phone: {order.shippingAddress.phoneNumber}
-                  </p>
+                  {order.customerName && (
+                    <p className="font-bold text-stone-900">{order.customerName}</p>
+                  )}
+                  <p>{order.shippingAddress || "—"}</p>
                 </div>
               </div>
 
@@ -249,7 +293,7 @@ export default function OrderSuccessPage() {
                 </h3>
 
                 <div className="divide-y divide-stone-100">
-                  {order.items.map(({ product, quantity }) => (
+                  {order.items.map((product) => (
                     <div
                       key={product.productId}
                       className="py-3.5 flex items-center justify-between gap-4"
@@ -269,13 +313,13 @@ export default function OrderSuccessPage() {
                             {product.productName}
                           </h4>
                           <p className="text-xs text-stone-500 mt-0.5">
-                            Qty: {quantity} × {formatINR(product.price).replace(/\.00$/, "")}
+                            Qty: {product.quantity} × {formatINR(product.price).replace(/\.00$/, "")}
                           </p>
                         </div>
                       </div>
 
                       <div className="text-xs sm:text-sm font-extrabold text-stone-900 shrink-0">
-                        {formatINR(product.price * quantity).replace(/\.00$/, "")}
+                        {formatINR(product.price * product.quantity).replace(/\.00$/, "")}
                       </div>
                     </div>
                   ))}
@@ -302,13 +346,6 @@ export default function OrderSuccessPage() {
                       </span>
                     )}
                   </div>
-
-                  {order.discount > 0 && (
-                    <div className="flex justify-between items-center text-emerald-700 font-semibold">
-                      <span>Coupon Discount</span>
-                      <span>-{formatINR(order.discount).replace(/\.00$/, "")}</span>
-                    </div>
-                  )}
 
                   <div className="pt-2 border-t border-stone-200 flex justify-between items-baseline font-bold text-stone-900 text-sm sm:text-base">
                     <span>Total Amount</span>

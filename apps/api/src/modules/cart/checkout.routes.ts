@@ -6,77 +6,41 @@ import {
   payment,
   product,
   inventory,
-  customer,
-  user,
   cart,
   eq,
+  and,
+  gte,
   sql,
 } from "@smartmart/db";
 import { requireCustomer } from "../../middleware/auth.js";
-import { badRequest, forbidden } from "../../utils/httpError.js";
+import { badRequest } from "../../utils/httpError.js";
 
 const router = Router();
 
-import { resolveAuth } from "../../middleware/auth.js";
+const DELIVERY_FEE = 40;
+const FREE_DELIVERY_THRESHOLD = 1000;
 
 /**
  * POST /api/checkout
  *
- * Places an order for the authenticated user or guest.
+ * Places an order for the authenticated customer. Prices, stock and totals
+ * are taken from the database; the client only sends product IDs and quantities.
  * Body: {
- *   items: { productId: number; productName?: string; quantity: number; unitPrice: number }[];
+ *   items: { productId: number; quantity: number }[];
  *   shippingAddress: string;
- *   paymentMethod: "Cash" | "Card" | "UPI" | "NetBanking" | "Wallet";
+ *   paymentMethod: "upi" | "card" | "netbanking" | "cod" | "Cash" | "Card" | "UPI" | "NetBanking" | "Wallet";
  * }
  */
-router.post("/", async (req, res, next) => {
+router.post("/", requireCustomer, async (req, res, next) => {
   try {
-    const authCtx = await resolveAuth(req).catch(() => null);
-    let customerId = authCtx?.customerId;
-
-    // If no customerId from auth session, find or create a default/guest customer
-    if (!customerId) {
-      const [firstCust] = await db
-        .select({ customerId: customer.customerId })
-        .from(customer)
-        .limit(1);
-      if (firstCust) {
-        customerId = firstCust.customerId;
-      } else {
-        // Find or create a system user for guest orders
-        let [guestUser] = await db
-          .select({ id: user.id })
-          .from(user)
-          .where(eq(user.email, "guest@smartmart.local"))
-          .limit(1);
-
-        if (!guestUser) {
-          const [newUser] = await db
-            .insert(user)
-            .values({
-              id: "guest_" + Date.now(),
-              name: "Guest Shopper",
-              email: "guest@smartmart.local",
-              role: "customer",
-            })
-            .returning();
-          guestUser = newUser;
-        }
-
-        const [newCust] = await db
-          .insert(customer)
-          .values({ userId: guestUser.id })
-          .returning();
-        customerId = newCust.customerId;
-      }
-    }
+    const customerId = req.auth!.customerId!;
 
     const {
       items,
       shippingAddress,
       paymentMethod,
     } = req.body as {
-      items: { productId: number; productName?: string; quantity: number; unitPrice: number }[];
+      items: { productId: number; quantity: number }[];
       shippingAddress: string;
       paymentMethod: string;
     };
@@ -104,66 +68,58 @@ router.post("/", async (req, res, next) => {
       NetBanking: "NetBanking",
       Wallet: "Wallet",
     };
-    const dbPaymentMethod = paymentMethodMap[paymentMethod] || "Cash";
+    const dbPaymentMethod = paymentMethodMap[paymentMethod];
+    if (!dbPaymentMethod) {
+      return next(badRequest(`Unsupported payment method: ${paymentMethod}`));
+    }
 
-    // Validate products exist and compute total
-    let totalAmount = 0;
+    // Validate products against the DB and compute the total from DB prices
+    let subtotal = 0;
     const validatedItems: {
       productId: number;
       quantity: number;
       unitPrice: number;
     }[] = [];
 
-    // Pre-fetch any available active product as universal fallback
-    const [defaultProduct] = await db
-      .select({
-        productId: product.productId,
-        price: product.price,
-      })
-      .from(product)
-      .where(eq(product.isActive, true))
-      .limit(1);
-
     for (const item of items) {
-      // 1. Try to find product by productId
-      let [prod] = await db
+      const productId = Number(item.productId);
+      const qty = Math.round(Number(item.quantity));
+      if (!Number.isInteger(productId) || productId <= 0) {
+        return next(badRequest("Each item needs a valid productId"));
+      }
+      if (!Number.isInteger(qty) || qty < 1) {
+        return next(badRequest(`Invalid quantity for product ${productId}`));
+      }
+
+      const [prod] = await db
         .select({
           productId: product.productId,
+          productName: product.productName,
           price: product.price,
           isActive: product.isActive,
+          currentStock: inventory.currentStock,
         })
         .from(product)
-        .where(eq(product.productId, item.productId))
+        .leftJoin(inventory, eq(product.productId, inventory.productId))
+        .where(eq(product.productId, productId))
         .limit(1);
 
-      // 2. If not found by ID (e.g. mock ID 101, 102), try finding by name if provided
-      if (!prod && item.productName) {
-        [prod] = await db
-          .select({
-            productId: product.productId,
-            price: product.price,
-            isActive: product.isActive,
-          })
-          .from(product)
-          .where(sql`lower(${product.productName}) = lower(${item.productName})`)
-          .limit(1);
+      if (!prod || !prod.isActive) {
+        return next(badRequest(`Product ${productId} is not available`));
+      }
+      if ((prod.currentStock ?? 0) < qty) {
+        return next(
+          badRequest(`Only ${prod.currentStock ?? 0} of "${prod.productName}" left in stock`)
+        );
       }
 
-      // 3. Fallback to default product if still not matched
-      const resolvedProduct = prod || defaultProduct;
-      if (!resolvedProduct) {
-        return next(badRequest(`No active products found in store inventory`));
-      }
-
-      const unitPrice = item.unitPrice ? Number(item.unitPrice) : Number(resolvedProduct.price);
-      const qty = Math.max(1, Math.round(item.quantity || 1));
-      totalAmount += unitPrice * qty;
-      validatedItems.push({
-        productId: resolvedProduct.productId,
-        quantity: qty,
-        unitPrice,
-      });
+      const unitPrice = Number(prod.price);
+      subtotal += unitPrice * qty;
+      validatedItems.push({ productId, quantity: qty, unitPrice });
     }
+
+    const deliveryFee = subtotal >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE;
+    const totalAmount = subtotal + deliveryFee;
 
     // Run everything in a transaction
     const result = await db.transaction(async (tx) => {
@@ -199,12 +155,17 @@ router.post("/", async (req, res, next) => {
 
       // 4. Decrement inventory stock
       for (const it of validatedItems) {
-        await tx
+        const updated = await tx
           .update(inventory)
           .set({
-            currentStock: sql`GREATEST(0, ${inventory.currentStock} - ${it.quantity})`,
+            currentStock: sql`${inventory.currentStock} - ${it.quantity}`,
+            lastUpdated: new Date(),
           })
-          .where(eq(inventory.productId, it.productId));
+          .where(and(eq(inventory.productId, it.productId), gte(inventory.currentStock, it.quantity)))
+          .returning({ productId: inventory.productId });
+        if (updated.length === 0) {
+          throw badRequest(`Product ${it.productId} went out of stock while placing the order`);
+        }
       }
 
       // 5. Clear cart items in DB
@@ -217,6 +178,8 @@ router.post("/", async (req, res, next) => {
       orderId: result.orderId,
       orderStatus: result.orderStatus,
       totalAmount: result.totalAmount,
+      subtotal: subtotal.toFixed(2),
+      deliveryFee: deliveryFee.toFixed(2),
       message: "Order placed successfully",
     });
   } catch (err) {

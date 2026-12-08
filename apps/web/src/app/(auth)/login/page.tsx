@@ -107,14 +107,35 @@ function LoginFormContent() {
     }
   };
 
-  const handleGoogleSignIn = () => {
-    const callback = activeRole === "admin" 
-      ? (nextParam || "/admin") 
-      : (nextParam || "/");
-    authClient.signIn.social({
-      provider: "google",
-      callbackURL: callback,
-    });
+  const handleGoogleSignIn = async () => {
+    setErrorMessage(null);
+    setLoading(true);
+    try {
+      const targetPath = activeRole === "admin" 
+        ? (nextParam || "/admin") 
+        : (nextParam || "/");
+      const callbackURL = typeof window !== "undefined"
+        ? `${window.location.origin}${targetPath.startsWith("/") ? targetPath : `/${targetPath}`}`
+        : targetPath;
+
+      const res = await authClient.signIn.social({
+        provider: "google",
+        callbackURL,
+      });
+
+      if (res?.data?.url) {
+        window.location.href = res.data.url;
+        return;
+      }
+
+      if (res?.error) {
+        setErrorMessage(res.error.message || "Failed to initiate Google authentication.");
+        setLoading(false);
+      }
+    } catch (err: any) {
+      setErrorMessage(err.message || "An unexpected error occurred during Google Sign-In.");
+      setLoading(false);
+    }
   };
 
   return (
@@ -380,8 +401,9 @@ function LoginFormContent() {
             {/* Continue with Google */}
             <button
               type="button"
+              disabled={loading}
               onClick={handleGoogleSignIn}
-              className="w-full py-2.5 bg-white border border-[#EAE2D4] hover:border-stone-400 hover:bg-[#FAF7F2] text-xs font-bold text-[#14231B] rounded-2xl flex items-center justify-center gap-2.5 transition-all shadow-2xs"
+              className="w-full py-2.5 bg-white border border-[#EAE2D4] hover:border-stone-400 hover:bg-[#FAF7F2] text-xs font-bold text-[#14231B] rounded-2xl flex items-center justify-center gap-2.5 transition-all shadow-2xs disabled:opacity-60 cursor-pointer"
             >
               <svg className="w-4 h-4" viewBox="0 0 24 24">
                 <path

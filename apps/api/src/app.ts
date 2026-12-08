@@ -27,7 +27,9 @@ const app = express();
 app.use(helmet());
 app.use(
   cors({
-    origin: env.WEB_ORIGIN,
+    origin: [
+      env.WEB_ORIGIN,
+    ],
     credentials: true,
   })
 );

@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, product, inventory, category, supplier, eq, asc, desc, ilike, and, sql } from "@smartmart/db";
+import { db, product, inventory, category, supplier, orders, orderDetails, eq, ne, asc, desc, ilike, and, sql } from "@smartmart/db";
 import { requireAdmin } from "../../middleware/auth.js";
 import { badRequest, notFound } from "../../utils/httpError.js";
 
@@ -39,6 +39,32 @@ router.get("/", async (req, res, next) => {
       .leftJoin(inventory, eq(product.productId, inventory.productId))
       .where(conditions.length ? and(...conditions) : undefined)
       .orderBy(asc(product.productName));
+    res.json(rows);
+  } catch (err) { next(err); }
+});
+
+// GET /api/products/best-sellers?limit=12 — Public
+// Active products ranked by how many non-cancelled orders included them,
+// then by units sold (so one bulk order doesn't outrank a repeat favourite).
+// Must stay above GET /:id so "best-sellers" isn't read as an id.
+router.get("/best-sellers", async (req, res, next) => {
+  try {
+    const limit = Math.min(Math.max(Number(req.query.limit) || 12, 1), 50);
+    const unitsSold = sql<number>`sum(${orderDetails.quantity})::int`;
+    const orderCount = sql<number>`count(distinct ${orderDetails.orderId})::int`;
+    const rows = await db
+      .select({
+        productId: orderDetails.productId,
+        unitsSold,
+        orderCount,
+      })
+      .from(orderDetails)
+      .innerJoin(orders, eq(orderDetails.orderId, orders.orderId))
+      .innerJoin(product, eq(orderDetails.productId, product.productId))
+      .where(and(ne(orders.orderStatus, "Cancelled"), eq(product.isActive, true)))
+      .groupBy(orderDetails.productId)
+      .orderBy(desc(orderCount), desc(unitsSold), asc(orderDetails.productId))
+      .limit(limit);
     res.json(rows);
   } catch (err) { next(err); }
 });

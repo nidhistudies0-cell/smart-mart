@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -14,19 +14,17 @@ import {
   CreditCard,
   Banknote,
   Smartphone,
-  Ticket,
-  AlertCircle,
   Edit2,
   Plus,
   ArrowRight,
   ArrowLeft,
   ShoppingBag,
-  CheckCircle2,
   Lock,
 } from "lucide-react";
 import { Navbar } from "@/components/store/Navbar";
 import { useCart, ShippingAddress } from "@/context/CartContext";
 import { formatINR } from "@/lib/format";
+import { fetchApi } from "@/lib/api";
 
 type CheckoutStep = "delivery" | "payment" | "review";
 type PaymentMethod = "upi" | "card" | "netbanking" | "cod";
@@ -39,11 +37,7 @@ export default function CheckoutPage() {
     lineItemCount,
     subtotal,
     deliveryFee,
-    discountAmount,
     finalTotal,
-    appliedCoupon,
-    applyCoupon,
-    removeCoupon,
     createOrder,
     showToast,
   } = useCart();
@@ -57,14 +51,45 @@ export default function CheckoutPage() {
 
   // Address Data
   const [address, setAddress] = useState<ShippingAddress>({
-    fullName: "Juhi Gupta",
-    phoneNumber: "9876543210",
-    addressLine: "TT Block, Room 307, VIT Vellore, Katpadi",
-    city: "Vellore",
-    state: "Tamil Nadu",
-    pincode: "632014",
-    addressType: "hostel",
+    fullName: "",
+    phoneNumber: "",
+    addressLine: "",
+    city: "",
+    state: "",
+    pincode: "",
+    addressType: "home",
   });
+
+  // Prefill the delivery address from the customer's saved profile in the DB
+  useEffect(() => {
+    let active = true;
+    fetchApi<{ user: { name?: string; phone?: string; address?: string } }>("/api/me")
+      .then(({ user }) => {
+        if (!active) return;
+        let saved: Partial<ShippingAddress> & { tag?: ShippingAddress["addressType"] } = {};
+        if (user.address) {
+          try {
+            saved = JSON.parse(user.address);
+          } catch {
+            saved = { addressLine: user.address };
+          }
+        }
+        setAddress({
+          fullName: user.name ?? "",
+          phoneNumber: user.phone ?? "",
+          addressLine: saved.addressLine ?? "",
+          city: saved.city ?? "",
+          state: saved.state ?? "",
+          pincode: saved.pincode ?? "",
+          addressType: saved.tag ?? saved.addressType ?? "home",
+        });
+        if (!saved.addressLine) setAddressMode("new");
+      })
+      .catch(() => active && setAddressMode("new"));
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [addressErrors, setAddressErrors] = useState<
     Partial<Record<keyof ShippingAddress, string>>
@@ -72,11 +97,7 @@ export default function CheckoutPage() {
 
   // Payment Method
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("upi");
-  const [upiId, setUpiId] = useState("juhi@okhdfcbank");
-
-  // Coupon state
-  const [couponInput, setCouponInput] = useState("");
-  const [couponError, setCouponError] = useState<string | null>(null);
+  const [upiId, setUpiId] = useState("");
 
   // Processing state
   const [isProcessing, setIsProcessing] = useState(false);
@@ -151,22 +172,6 @@ export default function CheckoutPage() {
       showToast("Failed to place order. Please try again.");
     } finally {
       setIsProcessing(false);
-    }
-  };
-
-  const handleApplyCoupon = (e: React.FormEvent) => {
-    e.preventDefault();
-    setCouponError(null);
-    if (!couponInput.trim()) {
-      setCouponError("Please enter a coupon code");
-      return;
-    }
-    const res = applyCoupon(couponInput);
-    if (res.success) {
-      setCouponInput("");
-      setCouponError(null);
-    } else {
-      setCouponError(res.message);
     }
   };
 
@@ -991,13 +996,6 @@ export default function CheckoutPage() {
                       </span>
                     )}
                   </div>
-
-                  {discountAmount > 0 && (
-                    <div className="flex justify-between items-center text-emerald-700 font-semibold">
-                      <span>Coupon Discount</span>
-                      <span>-{formatINR(discountAmount).replace(/\.00$/, "")}</span>
-                    </div>
-                  )}
                 </div>
 
                 <div className="pt-3 border-t border-stone-100 flex justify-between items-baseline">
@@ -1016,7 +1014,7 @@ export default function CheckoutPage() {
                     <span className="font-bold text-stone-900 block">
                       {subtotal >= 1000 || deliveryFee === 0
                         ? "You are eligible for free delivery!"
-                        : "You are eligible for free delivery!"}
+                        : `Free delivery on orders above ${formatINR(1000).replace(/\.00$/, "")}`}
                     </span>
                     <span className="text-stone-600 block mt-0.5">
                       {subtotal >= 1000 || deliveryFee === 0
@@ -1029,66 +1027,6 @@ export default function CheckoutPage() {
                 </div>
               </div>
 
-              {/* Card 2: Have a Coupon Code? */}
-              <div className="bg-white rounded-3xl border border-stone-200/80 p-5 shadow-2xs">
-                <div className="flex items-center gap-2 mb-3">
-                  <Ticket className="w-4 h-4 text-[#1E4D38]" />
-                  <h3 className="text-xs sm:text-sm font-bold text-stone-900">
-                    Have a Coupon Code?
-                  </h3>
-                </div>
-
-                {appliedCoupon ? (
-                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#EAF3E7] border border-[#D5E5D1]">
-                    <div className="flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-[#1E4D38]" />
-                      <div className="text-xs">
-                        <span className="font-bold text-stone-900 block">
-                          {appliedCoupon.code}
-                        </span>
-                        <span className="text-[11px] text-stone-600 block">
-                          {appliedCoupon.description}
-                        </span>
-                      </div>
-                    </div>
-                    <button
-                      onClick={removeCoupon}
-                      aria-label="Remove coupon"
-                      className="p-1 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-white/80 transition cursor-pointer"
-                    >
-                      X
-                    </button>
-                  </div>
-                ) : (
-                  <form onSubmit={handleApplyCoupon} className="space-y-2">
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={couponInput}
-                        onChange={(e) => {
-                          setCouponInput(e.target.value);
-                          setCouponError(null);
-                        }}
-                        placeholder="Enter coupon code"
-                        className="flex-1 px-3 py-2 text-xs sm:text-sm bg-[#FCFAF7] border border-stone-200 rounded-xl text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D38]/20 focus:border-[#1E4D38]"
-                      />
-                      <button
-                        type="submit"
-                        className="px-4 py-2 rounded-xl bg-[#EAF3E7] hover:bg-[#D8E9D4] text-[#1E4D38] font-bold text-xs sm:text-sm border border-[#D5E5D1] transition-colors cursor-pointer shrink-0"
-                      >
-                        Apply
-                      </button>
-                    </div>
-
-                    {couponError && (
-                      <p className="text-[11px] text-rose-600 flex items-center gap-1">
-                        <AlertCircle className="w-3 h-3 shrink-0" />
-                        <span>{couponError}</span>
-                      </p>
-                    )}
-                  </form>
-                )}
-              </div>
 
             </div>
 

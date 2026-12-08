@@ -3,9 +3,9 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
-import { MOCK_CATEGORIES } from "@/data/mockStoreData";
+import { Category } from "@/types/store";
 
-export function HomeFooter() {
+export function HomeFooter({ categories = [] }: { categories?: Pick<Category, "categoryId" | "categoryName">[] }) {
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(false);
 
@@ -157,7 +157,7 @@ export function HomeFooter() {
               Categories
             </h4>
             <ul className="space-y-2 text-sm">
-              {MOCK_CATEGORIES.slice(0, 6).map((cat) => (
+              {categories.slice(0, 6).map((cat) => (
                 <li key={cat.categoryId}>
                   <Link
                     href={`/products?category=${encodeURIComponent(cat.categoryName)}`}
@@ -209,9 +209,6 @@ export function HomeFooter() {
         {/* Bottom Copyright Bar */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-xs text-stone-500 gap-4">
           <p>© 2026 SmartMart. All rights reserved.</p>
-          <p className="text-stone-400">
-            SmartMart DBMS Project • Online Supermarket & Inventory Management
-          </p>
         </div>
 
       </div>

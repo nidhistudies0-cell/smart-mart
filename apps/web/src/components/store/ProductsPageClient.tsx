@@ -7,13 +7,12 @@ import { ProductToolbar } from "@/components/store/ProductToolbar";
 import { ProductFilters } from "@/components/store/ProductFilters";
 import { ProductGrid } from "@/components/store/ProductGrid";
 import { Pagination } from "@/components/store/Pagination";
-import { ALL_PRODUCTS } from "@/data/mockStoreData";
-import { Product, SortOption, ViewMode, Category } from "@/types/store";
+import { Product, SortOption, ViewMode } from "@/types/store";
 import { X, Filter } from "lucide-react";
 import { useCart } from "@/context/CartContext";
-import { fetchApi } from "@/lib/api";
+import { useCatalog } from "@/lib/catalog";
 
-const ITEMS_PER_PAGE = 10;
+const ITEMS_PER_PAGE = 20;
 
 export function ProductsPageClient() {
   const searchParams = useSearchParams();
@@ -27,79 +26,21 @@ export function ProductsPageClient() {
   // State
   const [selectedCategory, setSelectedCategory] = useState<string>(categoryParam);
   const [searchQuery, setSearchQuery] = useState<string>(searchParam);
-  const [maxPrice, setMaxPrice] = useState<number>(500);
+  const [maxPriceFilter, setMaxPrice] = useState<number | null>(null);
   const [availability, setAvailability] = useState<"all" | "in-stock" | "out-of-stock">("all");
   const [sortBy, setSortBy] = useState<SortOption>(sortParam);
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-  const [products, setProducts] = useState<Product[]>(ALL_PRODUCTS);
-  const [categoriesList, setCategoriesList] = useState<Category[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const { products, categories: categoriesList, loading, error } = useCatalog();
+  const priceCeiling = useMemo(
+    () => Math.max(10, Math.ceil(Math.max(0, ...products.map((p) => p.price)) / 10) * 10),
+    [products]
+  );
+  const maxPrice = maxPriceFilter ?? priceCeiling;
 
   // Cart from Global Context
   const { addToCart, showToast } = useCart();
-
-  // Fetch live products and categories from DB
-  useEffect(() => {
-    let active = true;
-
-    Promise.all([
-      fetchApi<any[]>("/api/products").catch(() => null),
-      fetchApi<any[]>("/api/categories").catch(() => null),
-    ]).then(([prods, cats]) => {
-      if (!active) return;
-
-      if (prods && Array.isArray(prods) && prods.length > 0) {
-        const mappedProds: Product[] = prods.map((p) => {
-          // match mock product for any rich fallback attributes (like highlights/packageSize)
-          const mockMatch = ALL_PRODUCTS.find(
-            (m) => m.productId === p.productId || m.productName.toLowerCase() === p.productName.toLowerCase()
-          );
-
-          return {
-            productId: p.productId,
-            productName: p.productName,
-            description: p.description || mockMatch?.description || "",
-            fullDescription: mockMatch?.fullDescription,
-            price: Number(p.price),
-            packageSize: mockMatch?.packageSize,
-            imageUrl: p.imageUrl || mockMatch?.imageUrl || "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=600&q=80",
-            images: mockMatch?.images || [p.imageUrl],
-            categoryId: p.categoryId,
-            categoryName: p.categoryName || mockMatch?.categoryName || "Grocery",
-            currentStock: p.currentStock !== undefined && p.currentStock !== null ? Number(p.currentStock) : (mockMatch?.currentStock ?? 0),
-            isActive: p.isActive !== false,
-            isPopular: mockMatch?.isPopular ?? false,
-            unitPrice: mockMatch?.unitPrice,
-            supplier: p.supplierName || mockMatch?.supplier,
-            expiryDate: p.expiryDate ? String(p.expiryDate) : mockMatch?.expiryDate,
-            highlights: mockMatch?.highlights,
-            storageInstructions: mockMatch?.storageInstructions,
-            nutritionalInfo: mockMatch?.nutritionalInfo,
-          };
-        });
-
-        setProducts(mappedProds);
-      }
-
-      if (cats && Array.isArray(cats) && cats.length > 0) {
-        setCategoriesList(
-          cats.map((c) => ({
-            categoryId: c.categoryId,
-            categoryName: c.categoryName,
-            slug: c.categoryName.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-            imageUrl: "",
-          }))
-        );
-      }
-      setLoading(false);
-    });
-
-    return () => {
-      active = false;
-    };
-  }, []);
 
   // Keep in sync if URL params change
   useEffect(() => {
@@ -169,12 +110,12 @@ export function ProductsPageClient() {
           return b.productId - a.productId;
         case "relevance":
         default:
-          return (b.isPopular ? 1 : 0) - (a.isPopular ? 1 : 0);
+          return 0;
       }
     });
 
     return list;
-  }, [selectedCategory, searchQuery, maxPrice, availability, sortBy]);
+  }, [products, selectedCategory, searchQuery, maxPrice, availability, sortBy]);
 
   // Pagination calculation
   const totalItems = filteredAndSortedProducts.length;
@@ -189,7 +130,7 @@ export function ProductsPageClient() {
   const handleResetFilters = () => {
     setSelectedCategory("all");
     setSearchQuery("");
-    setMaxPrice(500);
+    setMaxPrice(null);
     setAvailability("all");
     setSortBy("relevance");
     setCurrentPage(1);
@@ -205,7 +146,7 @@ export function ProductsPageClient() {
   const activeFilterCount =
     (selectedCategory !== "all" ? 1 : 0) +
     (searchQuery.trim() ? 1 : 0) +
-    (maxPrice < 500 ? 1 : 0) +
+    (maxPriceFilter !== null && maxPriceFilter < priceCeiling ? 1 : 0) +
     (availability !== "all" ? 1 : 0);
 
   return (
@@ -259,17 +200,26 @@ export function ProductsPageClient() {
               }}
               onResetFilters={activeFilterCount > 0 ? handleResetFilters : undefined}
               categoriesList={categoriesList}
+              priceCeiling={priceCeiling}
             />
           </div>
 
           {/* Right Product Grid Area (Cols 9 / 12) */}
           <div className="lg:col-span-9 xl:col-span-9 w-full">
+            {loading && (
+              <p className="text-center text-sm text-stone-500 py-12">Loading products...</p>
+            )}
+            {error && (
+              <p className="text-center text-sm text-red-600 py-12">Could not load products: {error}</p>
+            )}
+            {!loading && !error && (
             <ProductGrid
               products={displayedProducts}
               viewMode={viewMode}
               onAddToCart={handleAddToCart}
               onResetFilters={handleResetFilters}
             />
+            )}
 
             {/* Pagination Controls */}
             {totalPages > 1 && (
@@ -321,6 +271,7 @@ export function ProductsPageClient() {
                 onSortByChange={setSortBy}
                 onResetFilters={handleResetFilters}
                 categoriesList={categoriesList}
+              priceCeiling={priceCeiling}
               />
             </div>
 
