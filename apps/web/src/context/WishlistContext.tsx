@@ -21,7 +21,7 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [wishlistItems, setWishlistItems] = useState<Product[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
-  const { showToast } = useCart();
+  const { notify } = useCart();
   const { data: session, isPending: sessionLoading } = authClient.useSession();
   const userId = session?.user?.id;
   const storageKey = userId ? `smartmart_wishlist_${userId}` : null;
@@ -76,22 +76,49 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
     return wishlistItems.some((item) => item.productId === productId);
   };
 
+  const thumb = (product: Product) => ({
+    id: product.productId,
+    name: product.productName,
+    imageUrl: product.imageUrl,
+    quantity: 1,
+    price: product.price,
+  });
+
+  /** take a product out, with an Undo that puts it back where it was */
+  const removeWithUndo = (product: Product) => {
+    const index = wishlistItems.findIndex((item) => item.productId === product.productId);
+    if (index < 0) return;
+    setWishlistItems((prev) => prev.filter((item) => item.productId !== product.productId));
+    notify({
+      tone: "info",
+      title: "Removed from your wishlist",
+      products: [thumb(product)],
+      undo: () =>
+        setWishlistItems((prev) =>
+          prev.some((item) => item.productId === product.productId)
+            ? prev
+            : [...prev.slice(0, index), product, ...prev.slice(index)]
+        ),
+    });
+  };
+
   const toggleWishlist = (product: Product) => {
     if (!session?.user) {
-      showToast?.("Please log in to add items to your wishlist");
+      notify({ tone: "warn", title: "Please log in to save items to your wishlist" });
       router.push("/login");
       return;
     }
 
-    setWishlistItems((prev) => {
-      const exists = prev.some((item) => item.productId === product.productId);
-      if (exists) {
-        showToast?.(`Removed "${product.productName}" from wishlist`);
-        return prev.filter((item) => item.productId !== product.productId);
-      } else {
-        showToast?.(`Added "${product.productName}" to wishlist`);
-        return [...prev, product];
-      }
+    if (wishlistItems.some((item) => item.productId === product.productId)) {
+      removeWithUndo(product);
+      return;
+    }
+    setWishlistItems((prev) => [...prev, product]);
+    notify({
+      tone: "success",
+      title: "Saved to your wishlist",
+      products: [thumb(product)],
+      actions: [{ label: "View wishlist", href: "/wishlist" }],
     });
   };
 
@@ -100,14 +127,8 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
       router.push("/login");
       return;
     }
-
-    setWishlistItems((prev) => {
-      const target = prev.find((item) => item.productId === productId);
-      if (target) {
-        showToast?.(`Removed "${target.productName}" from wishlist`);
-      }
-      return prev.filter((item) => item.productId !== productId);
-    });
+    const target = wishlistItems.find((item) => item.productId === productId);
+    if (target) removeWithUndo(target);
   };
 
   const clearWishlist = () => {
@@ -115,9 +136,15 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
       router.push("/login");
       return;
     }
-
+    const previous = wishlistItems;
     setWishlistItems([]);
-    showToast?.("Wishlist cleared");
+    notify({
+      tone: "info",
+      title: "Wishlist cleared",
+      message: `${previous.length} item${previous.length === 1 ? "" : "s"} removed`,
+      undo: () => setWishlistItems(previous),
+      duration: 7000,
+    });
   };
 
   return (

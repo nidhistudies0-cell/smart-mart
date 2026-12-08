@@ -3,12 +3,13 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Navbar } from "@/components/store/Navbar";
+import { CinematicFooter } from "@/components/ui/motion-footer";
 import { ProductToolbar } from "@/components/store/ProductToolbar";
 import { ProductFilters } from "@/components/store/ProductFilters";
 import { ProductGrid } from "@/components/store/ProductGrid";
 import { Pagination } from "@/components/store/Pagination";
 import { Product, SortOption, ViewMode } from "@/types/store";
-import { X, Filter } from "lucide-react";
+import { X } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { useCatalog } from "@/lib/catalog";
 
@@ -159,7 +160,7 @@ export function ProductsPageClient() {
       />
 
       {/* 2. Main Shop Content */}
-      <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 w-full">
+      <main className="flex-1 w-full max-w-[1536px] mx-auto px-4 sm:px-8 lg:px-14 pt-8 sm:pt-12 pb-20 sm:pb-28">
         
         {/* Page Toolbar (Heading, Product count, Sort, Grid/List toggle) */}
         <ProductToolbar
@@ -176,10 +177,10 @@ export function ProductsPageClient() {
         />
 
         {/* Two-Column Layout: Filters on Left (260px) + Product Grid on Right */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-[272px_minmax(0,1fr)] gap-8 xl:gap-10 items-start">
           
           {/* Desktop Left Filter Panel (Cols 3 / 12) */}
-          <div className="hidden lg:block lg:col-span-3 xl:col-span-3 sticky top-28">
+          <div className="hidden lg:block sticky top-28 max-h-[calc(100vh-8rem)] overflow-y-auto no-scrollbar rounded-[2rem]">
             <ProductFilters
               selectedCategory={selectedCategory}
               onSelectCategory={handleSelectCategory}
@@ -205,7 +206,7 @@ export function ProductsPageClient() {
           </div>
 
           {/* Right Product Grid Area (Cols 9 / 12) */}
-          <div className="lg:col-span-9 xl:col-span-9 w-full">
+          <div className="w-full min-w-0">
             {loading && (
               <p className="text-center text-sm text-stone-500 py-12">Loading products...</p>
             )}
@@ -238,6 +239,8 @@ export function ProductsPageClient() {
 
       </main>
 
+      <CinematicFooter />
+
       {/* Mobile Filter Drawer / Modal */}
       {mobileFiltersOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
@@ -245,16 +248,13 @@ export function ProductsPageClient() {
             className="fixed inset-0 bg-stone-900/40 backdrop-blur-xs"
             onClick={() => setMobileFiltersOpen(false)}
           />
-          <div className="relative ml-auto w-full max-w-xs bg-white h-full shadow-2xl p-5 overflow-y-auto z-10 flex flex-col justify-between">
+          <div className="relative ml-auto w-full max-w-xs bg-[#173D2C] text-[#FAF7F2] h-full shadow-2xl overflow-y-auto z-10 flex flex-col justify-between">
             <div>
-              <div className="flex items-center justify-between pb-4 border-b border-stone-100 mb-4">
-                <div className="flex items-center gap-2">
-                  <Filter className="w-4 h-4 text-[#1E4D38]" />
-                  <span className="font-bold text-stone-900 text-base">Filters</span>
-                </div>
+              <div className="flex items-center justify-end px-5 pt-4">
                 <button
                   onClick={() => setMobileFiltersOpen(false)}
-                  className="p-1.5 rounded-lg text-stone-500 hover:bg-stone-100"
+                  aria-label="Close filters"
+                  className="p-1.5 rounded-full text-[#A9C2B1] hover:bg-white/10 hover:text-white"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -275,10 +275,10 @@ export function ProductsPageClient() {
               />
             </div>
 
-            <div className="pt-6 mt-4 border-t border-stone-100">
+            <div className="p-5 border-t border-white/10">
               <button
                 onClick={() => setMobileFiltersOpen(false)}
-                className="w-full py-3 rounded-full bg-[#1E4D38] text-white font-bold text-sm shadow-md"
+                className="w-full py-3 rounded-full bg-[#FAF7F2] text-[#173D2C] font-bold text-sm hover:bg-white transition-colors"
               >
                 Apply Filters ({totalItems})
               </button>

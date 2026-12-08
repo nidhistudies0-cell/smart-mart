@@ -42,40 +42,38 @@ export function ProductToolbar({
   ];
 
   return (
-    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+    <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-8 sm:mb-10">
       {/* Left: Eyebrow and Heading */}
       <div>
-        <span className="text-xs font-bold tracking-widest uppercase text-stone-500 block mb-1.5">
-          Products
+        <span className="text-xs sm:text-sm font-bold tracking-widest uppercase text-stone-500 block mb-2 sm:mb-3">
+          The shop
         </span>
-        <h1 className="text-3xl sm:text-4xl font-extrabold text-stone-900 tracking-tight">
-          All <span className="text-[#215E3F]">Products</span>
+        <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold text-stone-900 tracking-tight leading-tight">
+          All <span className="text-[#215E3F] font-serif italic font-medium tracking-normal">Products</span>
         </h1>
+        <p className="mt-2 text-sm sm:text-base text-stone-500">
+          {totalCount} {totalCount === 1 ? "product" : "products"} picked fresh for you.
+        </p>
       </div>
 
       {/* Right Controls: Count, Sort Dropdown, View Toggle, Mobile Filter Button */}
-      <div className="flex items-center flex-wrap sm:flex-nowrap gap-3 sm:gap-4 self-start sm:self-end">
+      <div className="flex items-center flex-wrap sm:flex-nowrap gap-2 sm:gap-3 self-start md:self-end">
         
         {/* Mobile Filter Button */}
         {onOpenMobileFilters && (
           <button
             onClick={onOpenMobileFilters}
-            className="lg:hidden flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-white border border-stone-200 text-stone-700 shadow-2xs hover:bg-stone-50"
+            className="lg:hidden flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold rounded-full bg-[#1E4D38] text-white hover:bg-[#163C2B] transition-colors"
           >
             <Filter className="w-3.5 h-3.5" />
             <span>Filters</span>
             {activeFilterCount > 0 && (
-              <span className="w-4 h-4 rounded-full bg-[#1E4D38] text-white text-[10px] flex items-center justify-center font-bold ml-1">
+              <span className="w-4 h-4 rounded-full bg-[#FAF7F2] text-[#1E4D38] text-[10px] flex items-center justify-center font-bold ml-1">
                 {activeFilterCount}
               </span>
             )}
           </button>
         )}
-
-        {/* Showing Count */}
-        <span className="text-xs sm:text-sm font-medium text-stone-500 whitespace-nowrap">
-          Showing {totalCount} {totalCount === 1 ? "product" : "products"}
-        </span>
 
         {/* Sort by Dropdown */}
         <div className="relative">
@@ -85,7 +83,7 @@ export function ProductToolbar({
             </span>
             <button
               onClick={() => setDropdownOpen(!dropdownOpen)}
-              className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-stone-200 text-xs sm:text-sm font-semibold text-stone-800 shadow-2xs hover:border-stone-300 transition-colors cursor-pointer"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#F3EEE5] border border-stone-200/70 text-xs sm:text-sm font-semibold text-stone-800 hover:border-stone-300 transition-colors cursor-pointer"
             >
               <span>{sortLabels[sortBy]}</span>
               <ChevronDown className="w-4 h-4 text-stone-500" />
@@ -99,7 +97,7 @@ export function ProductToolbar({
                 className="fixed inset-0 z-20"
                 onClick={() => setDropdownOpen(false)}
               />
-              <div className="absolute right-0 mt-2 w-48 rounded-2xl bg-white border border-stone-200 shadow-card py-2 z-30 animate-in fade-in zoom-in-95 duration-150">
+              <div className="absolute right-0 mt-2 w-52 rounded-2xl bg-[#FAF7F2] border border-stone-200/80 shadow-[0_18px_40px_-18px_rgba(60,45,25,0.35)] p-1.5 z-30 animate-in fade-in zoom-in-95 duration-150">
                 {sortOptions.map((opt) => (
                   <button
                     key={opt}
@@ -107,10 +105,10 @@ export function ProductToolbar({
                       onSortByChange(opt);
                       setDropdownOpen(false);
                     }}
-                    className={`w-full px-4 py-2 text-left text-xs sm:text-sm transition-colors flex items-center justify-between ${
+                    className={`w-full px-3.5 py-2 rounded-xl text-left text-xs sm:text-sm transition-colors flex items-center justify-between cursor-pointer ${
                       sortBy === opt
-                        ? "bg-[#E7F2E4] text-[#1E4D38] font-bold"
-                        : "text-stone-700 hover:bg-stone-50"
+                        ? "bg-[#1E4D38] text-white font-semibold"
+                        : "text-stone-700 hover:bg-[#F3EEE5]"
                     }`}
                   >
                     <span>{sortLabels[opt]}</span>
@@ -122,13 +120,13 @@ export function ProductToolbar({
         </div>
 
         {/* Grid / List View Toggle */}
-        <div className="flex items-center gap-1 bg-stone-100/80 p-1 rounded-xl border border-stone-200/60">
+        <div className="flex items-center gap-1 bg-[#F3EEE5] p-1 rounded-full border border-stone-200/70">
           <button
             onClick={() => onViewModeChange("grid")}
             aria-label="Grid view"
-            className={`p-1.5 rounded-lg transition-all ${
+            className={`p-2 rounded-full transition-all cursor-pointer ${
               viewMode === "grid"
-                ? "bg-[#256141] text-white shadow-2xs"
+                ? "bg-[#1E4D38] text-white shadow-2xs"
                 : "text-stone-600 hover:text-stone-900"
             }`}
           >
@@ -137,9 +135,9 @@ export function ProductToolbar({
           <button
             onClick={() => onViewModeChange("list")}
             aria-label="List view"
-            className={`p-1.5 rounded-lg transition-all ${
+            className={`p-2 rounded-full transition-all cursor-pointer ${
               viewMode === "list"
-                ? "bg-[#256141] text-white shadow-2xs"
+                ? "bg-[#1E4D38] text-white shadow-2xs"
                 : "text-stone-600 hover:text-stone-900"
             }`}
           >

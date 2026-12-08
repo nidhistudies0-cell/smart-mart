@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import {
   Package,
   Clock,
@@ -11,23 +12,33 @@ import {
   XCircle,
   AlertCircle,
   ChevronDown,
-  ChevronUp,
   CreditCard,
   MapPin,
-  Calendar,
   ShoppingBag,
   RefreshCw,
-  Search,
-  ReceiptText,
   User,
-  ArrowRight
+  ArrowRight,
 } from "lucide-react";
 import { fetchApi, ApiError } from "@/lib/api";
 import { formatDate, formatINR } from "@/lib/format";
 import { OrderSummary, OrderDetail, OrderStatus } from "@/types/orders";
 import { authClient } from "@/lib/auth-client";
 import { Navbar } from "@/components/store/Navbar";
-import { HomeFooter } from "@/components/store/HomeFooter";
+import { CinematicFooter } from "@/components/ui/motion-footer";
+
+const price = (n: number | string) => formatINR(Number(n)).replace(/\.00$/, "");
+
+/** soft, earthy status colours that sit on the beige page */
+const STATUS_STYLE: Record<OrderStatus, { Icon: typeof Clock; pill: string }> = {
+  Pending: { Icon: Clock, pill: "bg-[#F6E3D8] text-[#9A4523]" },
+  Confirmed: { Icon: CheckCircle2, pill: "bg-[#E3EDE3] text-[#1E4D38]" },
+  Shipped: { Icon: Truck, pill: "bg-[#DCEAE7] text-[#2B5F59]" },
+  Delivered: { Icon: Package, pill: "bg-[#1E4D38] text-[#FAF7F2]" },
+  Cancelled: { Icon: XCircle, pill: "bg-[#ECE7E0] text-stone-500" },
+};
+
+/** the delivery journey shown when an order is opened */
+const STEPS: OrderStatus[] = ["Pending", "Confirmed", "Shipped", "Delivered"];
 
 const STATUS_OPTIONS: { label: string; value: OrderStatus | "ALL" }[] = [
   { label: "All Orders", value: "ALL" },
@@ -43,12 +54,10 @@ export default function OrderHistoryClient() {
   const searchParams = useSearchParams();
 
   const urlStatus = searchParams.get("status");
-  const urlCustomerId = searchParams.get("customerId");
 
   const [selectedStatus, setSelectedStatus] = useState<OrderStatus | "ALL">(
     (urlStatus as OrderStatus) || "ALL"
   );
-  const [customerIdInput, setCustomerIdInput] = useState<string>(urlCustomerId || "");
 
   const [orders, setOrders] = useState<OrderSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -75,19 +84,14 @@ export default function OrderHistoryClient() {
     setError(null);
     setIsAuthRestricted(false);
 
-    const params = new URLSearchParams();
+    // always just this account's orders, even for an admin (all orders live in the admin panel)
+    const params = new URLSearchParams({ mine: "true" });
     if (selectedStatus !== "ALL") {
       params.append("status", selectedStatus);
     }
-    // Only admins are permitted to search/filter by customerId
-    if (session.user.role === "admin" && customerIdInput.trim()) {
-      params.append("customerId", customerIdInput.trim());
-    }
-
-    const queryStr = params.toString() ? `?${params.toString()}` : "";
 
     try {
-      const data = await fetchApi<OrderSummary[]>(`/api/orders${queryStr}`);
+      const data = await fetchApi<OrderSummary[]>(`/api/orders?${params.toString()}`);
       setOrders(Array.isArray(data) ? data : []);
     } catch (err: unknown) {
       if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
@@ -103,7 +107,7 @@ export default function OrderHistoryClient() {
     } finally {
       setLoading(false);
     }
-  }, [selectedStatus, customerIdInput, session, sessionLoading]);
+  }, [selectedStatus, session, sessionLoading]);
 
   useEffect(() => {
     loadOrders();
@@ -131,454 +135,384 @@ export default function OrderHistoryClient() {
     }
   };
 
-  const getStatusBadge = (status: OrderStatus) => {
-    switch (status) {
-      case "Pending":
-        return {
-          icon: Clock,
-          color: "bg-amber-50 text-amber-700 border-amber-200/80",
-          dot: "bg-amber-500",
-        };
-      case "Confirmed":
-        return {
-          icon: CheckCircle2,
-          color: "bg-blue-50 text-blue-700 border-blue-200/80",
-          dot: "bg-blue-500",
-        };
-      case "Shipped":
-        return {
-          icon: Truck,
-          color: "bg-indigo-50 text-indigo-700 border-indigo-200/80",
-          dot: "bg-indigo-500",
-        };
-      case "Delivered":
-        return {
-          icon: Package,
-          color: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
-          dot: "bg-emerald-500",
-        };
-      case "Cancelled":
-        return {
-          icon: XCircle,
-          color: "bg-rose-50 text-rose-700 border-rose-200/80",
-          dot: "bg-rose-500",
-        };
-      default:
-        return {
-          icon: Clock,
-          color: "bg-stone-50 text-stone-700 border-stone-200",
-          dot: "bg-stone-400",
-        };
-    }
-  };
-
   return (
-    <div className="min-h-screen bg-[#FDFBF7] flex flex-col justify-between">
-      {/* Universal Store Navigation */}
+    <div className="min-h-screen flex flex-col bg-[#FAF7F2] text-stone-900 selection:bg-[#D3E2D3] selection:text-[#1A4731]">
       <Navbar />
 
-      {/* Main Container */}
-      <main className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 flex-1">
-        {/* Breadcrumb Navigation */}
-        <div className="flex items-center gap-2 text-xs text-stone-500">
-          <Link href="/" className="hover:text-[#1E4D38] transition-colors">Home</Link>
-          <span>/</span>
-          <Link href="/profile" className="hover:text-[#1E4D38] transition-colors">Profile</Link>
-          <span>/</span>
-          <span className="font-semibold text-stone-800">Order History</span>
-        </div>
+      <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-8 pt-8 sm:pt-12 pb-20 sm:pb-28">
+        {/* Header — same voice as the landing sections */}
+        <header className="text-center max-w-3xl mx-auto mb-8 sm:mb-10">
+          <span className="text-xs sm:text-sm font-bold tracking-widest uppercase text-stone-500 block mb-2 sm:mb-3">
+            Order history
+          </span>
+          <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold text-stone-900 tracking-tight leading-tight">
+            Your <span className="text-[#215E3F] font-serif italic font-medium tracking-normal">Orders</span>
+          </h1>
+          <p className="mt-3 text-sm sm:text-base text-stone-500">
+            {!loading && !isAuthRestricted && orders.length > 0
+              ? `${orders.length} order${orders.length === 1 ? "" : "s"}${selectedStatus !== "ALL" ? ` · ${selectedStatus.toLowerCase()}` : ""}`
+              : "Track deliveries and look back at what you bought."}
+          </p>
+        </header>
 
-        {/* Page Title & Overview */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-stone-900 tracking-tight flex items-center gap-2.5">
-              <ReceiptText className="text-[#1E4D38]" size={28} />
-              My Past Orders
-            </h1>
-            <p className="text-sm text-stone-500 mt-1">
-              {session?.user?.name
-                ? `Viewing verified purchase receipts and tracking status for ${session.user.name}`
-                : "View your order history, delivery tracking, and itemized receipts."}
-            </p>
-          </div>
-
-          <button
-            onClick={() => loadOrders()}
-            disabled={loading}
-            className="inline-flex items-center gap-2 self-start sm:self-auto px-4 py-2 text-xs sm:text-sm font-semibold text-stone-700 bg-white border border-stone-200 rounded-xl hover:bg-stone-50 shadow-2xs transition-all disabled:opacity-60 cursor-pointer"
-          >
-            <RefreshCw size={14} className={loading ? "animate-spin text-[#1E4D38]" : "text-stone-500"} />
-            Refresh
-          </button>
-        </div>
-
-        {/* Filter & Search Bar */}
-        <div className="bg-white rounded-2xl border border-stone-200/90 p-4 shadow-2xs space-y-4">
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-            {/* Status Tabs */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
-              {STATUS_OPTIONS.map((opt) => {
-                const isActive = selectedStatus === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    onClick={() => setSelectedStatus(opt.value)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                      isActive
-                        ? "bg-[#1E4D38] text-white shadow-xs"
-                        : "bg-stone-50 text-stone-600 hover:bg-stone-100 hover:text-stone-900"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Admin-only Customer ID Filter */}
-            {session?.user?.role === "admin" && (
-              <div className="flex items-center gap-2 max-w-xs w-full">
-                <div className="relative flex-1">
-                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
-                  <input
-                    type="number"
-                    min="1"
-                    placeholder="Admin Filter: Customer ID"
-                    value={customerIdInput}
-                    onChange={(e) => setCustomerIdInput(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && loadOrders()}
-                    className="w-full pl-8 pr-3 py-1.5 text-xs bg-stone-50 border border-stone-200 rounded-lg outline-none focus:bg-white focus:border-[#1E4D38] focus:ring-1 focus:ring-[#1E4D38] transition-all text-stone-800 placeholder:text-stone-400"
-                  />
-                </div>
-                {customerIdInput && (
-                  <button
-                    onClick={() => setCustomerIdInput("")}
-                    className="text-xs text-stone-400 hover:text-stone-600 px-1.5 py-1 cursor-pointer"
-                  >
-                    Clear
-                  </button>
-                )}
+        {/* Status filter — follows you down the page */}
+        {!isAuthRestricted && (
+          <div className="sticky top-20 z-30 mb-6 sm:mb-8">
+            <div className="flex items-center gap-2 rounded-full border border-stone-200/80 bg-[#FAF7F2]/85 p-1.5 shadow-[0_12px_30px_-18px_rgba(24,32,27,0.35)] backdrop-blur-md">
+              <div role="tablist" aria-label="Filter orders by status" className="flex flex-1 gap-1 overflow-x-auto no-scrollbar">
+                {STATUS_OPTIONS.map((opt) => {
+                  const isActive = selectedStatus === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => setSelectedStatus(opt.value)}
+                      className={`shrink-0 rounded-full px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                        isActive ? "bg-[#1E4D38] text-white" : "text-stone-600 hover:bg-white hover:text-[#1E4D38]"
+                      }`}
+                    >
+                      {opt.value === "ALL" ? "All" : opt.label}
+                    </button>
+                  );
+                })}
               </div>
-            )}
-          </div>
-        </div>
-
-        {/* Auth Required State */}
-        {isAuthRestricted && !sessionLoading && (
-          <div className="bg-white rounded-3xl border border-stone-200/90 p-8 sm:p-12 text-center shadow-2xs max-w-xl mx-auto space-y-4">
-            <div className="w-16 h-16 rounded-2xl bg-[#E8F2E6] text-[#1E4D38] flex items-center justify-center mx-auto">
-              <User size={30} />
-            </div>
-            <h3 className="text-xl font-bold text-stone-900">Sign in to view your past orders</h3>
-            <p className="text-xs sm:text-sm text-stone-500 max-w-md mx-auto leading-relaxed">
-              Your order history is securely tied to your personal account. Please log in to see your receipts, order status, and tracking information.
-            </p>
-            <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
-              <Link
-                href="/login?redirect=/orders"
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-[#1E4D38] text-white hover:bg-[#153728] shadow-xs transition-all"
-              >
-                Log In to Your Account
-                <ArrowRight size={15} />
-              </Link>
-              <Link
-                href="/"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-stone-100 text-stone-700 hover:bg-stone-200 transition-all"
-              >
-                Continue Shopping
-              </Link>
-            </div>
-          </div>
-        )}
-
-        {/* Server Error State */}
-        {error && !isAuthRestricted && (
-          <div className="bg-rose-50 border border-rose-200 rounded-2xl p-6 shadow-2xs flex items-start gap-3.5 text-rose-800">
-            <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
-            <div className="flex-1">
-              <h3 className="text-sm font-semibold">Unable to fetch orders</h3>
-              <p className="text-xs text-rose-700 mt-0.5">{error}</p>
               <button
                 onClick={() => loadOrders()}
-                className="mt-3 text-xs font-semibold text-rose-700 hover:text-rose-900 underline underline-offset-2 cursor-pointer"
+                disabled={loading}
+                aria-label="Refresh orders"
+                title="Refresh"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-stone-500 transition-colors hover:bg-white hover:text-[#1E4D38] disabled:opacity-50 cursor-pointer"
               >
-                Try reloading orders
+                <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
               </button>
             </div>
           </div>
         )}
 
-        {/* Loading State Skeleton */}
-        {loading && (
-          <div className="space-y-4">
-            {[1, 2, 3].map((n) => (
-              <div
-                key={n}
-                className="bg-white rounded-2xl border border-stone-200 p-6 shadow-2xs animate-pulse space-y-4"
+        {/* Signed out */}
+        {isAuthRestricted && !sessionLoading && (
+          <Panel
+            Icon={User}
+            title={<>Sign in to see your <span className="italic text-[#1E4D38]">orders.</span></>}
+            text="Your order history is tied to your account. Log in to see receipts and delivery status."
+          >
+            <Link
+              href="/login?redirect=/orders"
+              className="group inline-flex items-center gap-2 rounded-full bg-[#1E4D38] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#163C2B]"
+            >
+              Log in
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+            </Link>
+            <Link
+              href="/products"
+              className="inline-flex items-center rounded-full border border-stone-300 px-6 py-3 text-sm font-semibold text-stone-700 transition-colors hover:border-stone-400"
+            >
+              Continue shopping
+            </Link>
+          </Panel>
+        )}
+
+        {/* Server error */}
+        {error && !isAuthRestricted && (
+          <div className="flex items-start gap-3 rounded-[1.75rem] border border-[#EBCFC0] bg-[#F8EDE6] p-5 text-[#7A3A1E]">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+            <div className="flex-1">
+              <h3 className="text-sm font-semibold">We couldn&apos;t load your orders</h3>
+              <p className="mt-0.5 text-xs opacity-80">{error}</p>
+              <button
+                onClick={() => loadOrders()}
+                className="mt-2 text-xs font-semibold underline underline-offset-2 cursor-pointer"
               >
-                <div className="flex justify-between items-center">
-                  <div className="h-5 bg-stone-200 rounded w-32" />
-                  <div className="h-6 bg-stone-200 rounded-full w-24" />
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2">
-                  <div className="h-4 bg-stone-100 rounded w-20" />
-                  <div className="h-4 bg-stone-100 rounded w-24" />
-                  <div className="h-4 bg-stone-100 rounded w-28" />
-                  <div className="h-4 bg-stone-100 rounded w-16" />
+                Try again
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Loading */}
+        {loading && (
+          <div className="space-y-3">
+            {[1, 2, 3].map((n) => (
+              <div key={n} className="animate-pulse rounded-[1.75rem] border border-stone-200/60 bg-white/60 p-5 sm:p-6">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="space-y-2">
+                    <div className="h-5 w-32 rounded-full bg-[#ECE7E0]" />
+                    <div className="h-3 w-24 rounded-full bg-[#F3EEE5]" />
+                  </div>
+                  <div className="h-6 w-20 rounded-full bg-[#ECE7E0]" />
                 </div>
               </div>
             ))}
           </div>
         )}
 
-        {/* Empty State */}
+        {/* Empty */}
         {!loading && !error && !isAuthRestricted && orders.length === 0 && (
-          <div className="bg-white rounded-3xl border border-stone-200 p-12 text-center shadow-2xs max-w-lg mx-auto">
-            <div className="w-16 h-16 rounded-2xl bg-[#E8F2E6] text-[#1E4D38] flex items-center justify-center mx-auto mb-4">
-              <ShoppingBag size={28} />
-            </div>
-            <h3 className="text-lg font-bold text-stone-900">No Orders Placed Yet</h3>
-            <p className="text-xs sm:text-sm text-stone-500 mt-1 max-w-sm mx-auto leading-relaxed">
-              {selectedStatus !== "ALL"
-                ? `You don't have any orders with status "${selectedStatus}". Try viewing "All Orders".`
-                : "You haven't placed any orders yet. Fresh groceries and daily supermarket essentials are just a few clicks away!"}
-            </p>
-            <div className="mt-6 flex justify-center gap-3">
-              {selectedStatus !== "ALL" && (
-                <button
-                  onClick={() => setSelectedStatus("ALL")}
-                  className="px-4 py-2 text-xs font-semibold bg-stone-100 text-stone-700 rounded-xl hover:bg-stone-200 transition-all cursor-pointer"
-                >
-                  View All Orders
-                </button>
-              )}
-              <Link
-                href="/products"
-                className="px-5 py-2.5 text-xs font-bold bg-[#1E4D38] text-white rounded-xl hover:bg-[#153728] shadow-xs transition-all"
+          <Panel
+            Icon={ShoppingBag}
+            title={
+              selectedStatus !== "ALL" ? (
+                <>
+                  Nothing <span className="italic text-[#1E4D38]">{selectedStatus.toLowerCase()}</span> right now.
+                </>
+              ) : (
+                <>
+                  No orders <span className="italic text-[#1E4D38]">yet.</span>
+                </>
+              )
+            }
+            text={
+              selectedStatus !== "ALL"
+                ? "Try another filter to see the rest of your orders."
+                : "Fresh groceries and daily essentials are a few taps away."
+            }
+          >
+            {selectedStatus !== "ALL" && (
+              <button
+                onClick={() => setSelectedStatus("ALL")}
+                className="inline-flex items-center rounded-full border border-stone-300 px-6 py-3 text-sm font-semibold text-stone-700 transition-colors hover:border-stone-400 cursor-pointer"
               >
-                Explore Products
-              </Link>
-            </div>
-          </div>
+                Show all orders
+              </button>
+            )}
+            <Link
+              href="/products"
+              className="group inline-flex items-center gap-2 rounded-full bg-[#1E4D38] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#163C2B]"
+            >
+              Start shopping
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+            </Link>
+          </Panel>
         )}
 
-        {/* Order Cards List */}
+        {/* Orders */}
         {!loading && orders.length > 0 && (
-          <div className="space-y-4">
+          <ul className="space-y-3">
             {orders.map((order) => {
-              const badge = getStatusBadge(order.orderStatus);
-              const BadgeIcon = badge.icon;
+              const { Icon, pill } = STATUS_STYLE[order.orderStatus] ?? STATUS_STYLE.Pending;
               const isExpanded = expandedOrderId === order.orderId;
               const details = detailsCache[order.orderId];
               const isLoadingDetails = loadingDetailsId === order.orderId;
 
               return (
-                <div
+                <li
                   key={order.orderId}
-                  className="bg-white rounded-2xl border border-stone-200/90 shadow-2xs overflow-hidden transition-all hover:border-stone-300"
+                  className={`overflow-hidden rounded-[1.75rem] border transition-colors ${
+                    isExpanded ? "border-stone-200 bg-white" : "border-stone-200/70 bg-white/70 hover:bg-white"
+                  }`}
                 >
-                  {/* Card Header Summary */}
-                  <div className="p-5 sm:p-6">
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-stone-100">
-                      <div className="flex items-center gap-3">
-                        <span className="text-base font-bold text-stone-900 tracking-tight">
-                          Order #{order.orderId}
-                        </span>
-                        <div
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${badge.color}`}
-                        >
-                          <span className={`w-1.5 h-1.5 rounded-full ${badge.dot}`} />
-                          <BadgeIcon size={13} />
+                  {/* Summary row — the whole row opens the order */}
+                  <button
+                    type="button"
+                    onClick={() => toggleExpand(order.orderId)}
+                    aria-expanded={isExpanded}
+                    className="flex w-full items-center gap-4 p-4 sm:p-5 text-left cursor-pointer"
+                  >
+                    <span className="hidden sm:grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#F3EEE5] text-[#1E4D38]">
+                      <ShoppingBag className="h-5 w-5" />
+                    </span>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-serif text-xl text-stone-900">Order #{order.orderId}</span>
+                        <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${pill}`}>
+                          <Icon size={12} strokeWidth={2.4} />
                           {order.orderStatus}
-                        </div>
-                      </div>
-
-                      <div className="text-left sm:text-right">
-                        <span className="text-xs text-stone-400 font-medium block">Total Amount</span>
-                        <span className="text-lg font-bold text-[#1E4D38]">
-                          {formatINR(order.totalAmount)}
                         </span>
                       </div>
+                      <p className="mt-1 truncate text-xs text-stone-500">
+                        {formatDate(order.orderDate)}
+                        {order.shippingAddress && <span className="hidden sm:inline"> · {order.shippingAddress}</span>}
+                      </p>
                     </div>
 
-                    {/* Metadata Grid */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 text-xs text-stone-600">
-                      <div className="flex items-center gap-2">
-                        <Calendar size={15} className="text-stone-400 shrink-0" />
-                        <div>
-                          <span className="text-stone-400 block font-medium">Order Placed</span>
-                          <span className="font-semibold text-stone-800">
-                            {formatDate(order.orderDate)}
-                          </span>
-                        </div>
-                      </div>
+                    <span className="shrink-0 text-right">
+                      <span className="block text-base sm:text-lg font-bold text-stone-900">{price(order.totalAmount)}</span>
+                    </span>
+                    <ChevronDown
+                      className={`h-5 w-5 shrink-0 text-stone-400 transition-transform duration-300 ${isExpanded ? "rotate-180" : ""}`}
+                    />
+                  </button>
 
-                      <div className="flex items-start gap-2">
-                        <MapPin size={15} className="text-stone-400 shrink-0 mt-0.5" />
-                        <div>
-                          <span className="text-stone-400 block font-medium">Delivery Address</span>
-                          <span className="font-medium text-stone-700 line-clamp-1">
-                            {order.shippingAddress || "Standard delivery address"}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Expand Details Trigger */}
-                    <div className="mt-4 pt-4 border-t border-stone-100 flex items-center justify-between">
-                      <span className="text-xs text-stone-400">
-                        {isExpanded ? "Showing itemized receipt" : "Click to view purchased items & invoice"}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => toggleExpand(order.orderId)}
-                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1E4D38] hover:text-[#153728] bg-[#E8F2E6] hover:bg-[#d8e8d5] px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
-                      >
-                        {isExpanded ? (
-                          <>
-                            <span>Hide Details</span>
-                            <ChevronUp size={15} />
-                          </>
-                        ) : (
-                          <>
-                            <span>View Details</span>
-                            <ChevronDown size={15} />
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Expandable Order Details Panel */}
+                  {/* Details */}
                   {isExpanded && (
-                    <div className="bg-[#FAF7F2] border-t border-stone-200/80 p-5 sm:p-6 space-y-6">
+                    <div className="border-t border-stone-200/70 bg-[#FAF7F2]/60 p-4 sm:p-6">
                       {isLoadingDetails && (
-                        <div className="py-8 text-center text-xs text-stone-500 flex items-center justify-center gap-2">
+                        <div className="flex items-center justify-center gap-2 py-8 text-xs text-stone-500">
                           <RefreshCw size={15} className="animate-spin text-[#1E4D38]" />
-                          Loading itemized breakdown...
+                          Loading your receipt…
                         </div>
                       )}
 
                       {!isLoadingDetails && details && (
-                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                          {/* Purchased Items List */}
-                          <div className="lg:col-span-2 space-y-3">
-                            <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500">
-                              Purchased Items ({details.items?.length || 0})
-                            </h4>
+                        <div className="space-y-6">
+                          <Tracker status={order.orderStatus} />
 
-                            <div className="bg-white rounded-xl border border-stone-200/80 divide-y divide-stone-100 overflow-hidden shadow-2xs">
-                              {details.items && details.items.length > 0 ? (
-                                details.items.map((item) => (
-                                  <div
-                                    key={item.orderDetailId}
-                                    className="p-3.5 flex items-center justify-between gap-3 text-xs"
-                                  >
-                                    <div className="flex items-center gap-3">
-                                      <div className="w-8 h-8 rounded-lg bg-[#E8F2E6] flex items-center justify-center text-[#1E4D38] font-bold shrink-0">
-                                        <Package size={16} />
-                                      </div>
-                                      <div>
-                                        <span className="font-semibold text-stone-900 block">
-                                          {item.productName || `Product #${item.productId}`}
-                                        </span>
-                                        <span className="text-stone-400 text-[11px]">
-                                          Qty: {item.quantity} × {formatINR(item.unitPrice)}
-                                        </span>
-                                      </div>
-                                    </div>
-                                    <span className="font-bold text-stone-900">
-                                      {formatINR(Number(item.unitPrice) * item.quantity)}
-                                    </span>
-                                  </div>
-                                ))
-                              ) : (
-                                <div className="p-4 text-center text-xs text-stone-500">
-                                  No items registered for this order.
-                                </div>
-                              )}
-                            </div>
-                          </div>
-
-                          {/* Payment & Delivery Breakdown */}
-                          <div className="space-y-4">
-                            <div>
-                              <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500 mb-2">
-                                Payment Information
+                          <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
+                            {/* Items */}
+                            <section className="lg:col-span-3">
+                              <h4 className="mb-2 text-[11px] font-bold uppercase tracking-widest text-stone-400">
+                                Items ({details.items?.length || 0})
                               </h4>
-                              <div className="bg-white rounded-xl border border-stone-200/80 p-4 space-y-2.5 text-xs shadow-2xs">
-                                {details.payment ? (
-                                  <>
-                                    <div className="flex justify-between items-center">
-                                      <span className="text-stone-500 flex items-center gap-1.5">
-                                        <CreditCard size={14} className="text-stone-400" />
-                                        Method:
-                                      </span>
-                                      <span className="font-semibold text-stone-800">
-                                        {details.payment.paymentMethod}
-                                      </span>
-                                    </div>
-
-                                    <div className="flex justify-between items-center">
-                                      <span className="text-stone-500">Status:</span>
-                                      <span
-                                        className={`font-semibold px-2 py-0.5 rounded-full text-[11px] ${
-                                          details.payment.paymentStatus === "Completed"
-                                            ? "bg-emerald-50 text-emerald-700"
-                                            : "bg-amber-50 text-amber-700"
-                                        }`}
+                              <div className="divide-y divide-stone-200/70 rounded-2xl bg-white">
+                                {details.items && details.items.length > 0 ? (
+                                  details.items.map((item) => (
+                                    <div key={item.orderDetailId} className="flex items-center gap-3 p-3">
+                                      <Link
+                                        href={`/products/${item.productId}`}
+                                        className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-[#F3EEE5]"
                                       >
-                                        {details.payment.paymentStatus}
-                                      </span>
-                                    </div>
-
-                                    <div className="flex justify-between items-center">
-                                      <span className="text-stone-500">Amount Paid:</span>
-                                      <span className="font-bold text-[#1E4D38]">
-                                        {formatINR(details.payment.amount)}
-                                      </span>
-                                    </div>
-
-                                    {details.payment.paymentDate && (
-                                      <div className="flex justify-between items-center pt-1 border-t border-stone-100 text-[11px]">
-                                        <span className="text-stone-400">Date:</span>
-                                        <span className="text-stone-600">
-                                          {formatDate(details.payment.paymentDate)}
+                                        {item.imageUrl ? (
+                                          <Image src={item.imageUrl} alt={item.productName ?? ""} fill sizes="48px" className="object-cover" />
+                                        ) : (
+                                          <Package className="absolute inset-0 m-auto h-5 w-5 text-[#1E4D38]" />
+                                        )}
+                                      </Link>
+                                      <div className="min-w-0 flex-1">
+                                        <Link
+                                          href={`/products/${item.productId}`}
+                                          className="block truncate text-sm font-semibold text-stone-900 hover:text-[#1E4D38]"
+                                        >
+                                          {item.productName || `Product #${item.productId}`}
+                                        </Link>
+                                        <span className="text-xs text-stone-500">
+                                          {item.quantity} × {price(item.unitPrice)}
                                         </span>
                                       </div>
-                                    )}
-                                  </>
+                                      <span className="text-sm font-bold text-stone-900">
+                                        {price(Number(item.unitPrice) * item.quantity)}
+                                      </span>
+                                    </div>
+                                  ))
                                 ) : (
-                                  <span className="text-stone-400 italic">No payment record found.</span>
+                                  <p className="p-4 text-center text-xs text-stone-500">No items recorded for this order.</p>
                                 )}
                               </div>
-                            </div>
+                            </section>
 
-                            {/* Delivery Address Summary */}
-                            <div>
-                              <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500 mb-2">
-                                Destination
-                              </h4>
-                              <div className="bg-white rounded-xl border border-stone-200/80 p-3.5 text-xs text-stone-700 shadow-2xs flex items-start gap-2">
-                                <MapPin size={15} className="text-[#1E4D38] shrink-0 mt-0.5" />
-                                <span>{details.shippingAddress || "Standard shipping address"}</span>
-                              </div>
+                            {/* Payment + delivery */}
+                            <div className="space-y-5 lg:col-span-2">
+                              <section>
+                                <h4 className="mb-2 text-[11px] font-bold uppercase tracking-widest text-stone-400">Payment</h4>
+                                <div className="space-y-2.5 rounded-2xl bg-white p-4 text-sm">
+                                  {details.payment ? (
+                                    <>
+                                      <div className="flex items-center justify-between">
+                                        <span className="flex items-center gap-1.5 text-stone-500">
+                                          <CreditCard size={14} />
+                                          {details.payment.paymentMethod}
+                                        </span>
+                                        <span
+                                          className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                                            details.payment.paymentStatus === "Completed"
+                                              ? "bg-[#E3EDE3] text-[#1E4D38]"
+                                              : "bg-[#F6E3D8] text-[#9A4523]"
+                                          }`}
+                                        >
+                                          {details.payment.paymentStatus}
+                                        </span>
+                                      </div>
+                                      <div className="flex items-baseline justify-between border-t border-stone-200/70 pt-2.5">
+                                        <span className="text-stone-500">Paid</span>
+                                        <span className="text-lg font-bold text-stone-900">{price(details.payment.amount)}</span>
+                                      </div>
+                                      {details.payment.paymentDate && (
+                                        <p className="text-right text-[11px] text-stone-400">
+                                          on {formatDate(details.payment.paymentDate)}
+                                        </p>
+                                      )}
+                                    </>
+                                  ) : (
+                                    <p className="text-stone-400">No payment recorded yet.</p>
+                                  )}
+                                </div>
+                              </section>
+
+                              <section>
+                                <h4 className="mb-2 text-[11px] font-bold uppercase tracking-widest text-stone-400">Delivering to</h4>
+                                <div className="flex items-start gap-2 rounded-2xl bg-white p-4 text-sm text-stone-700">
+                                  <MapPin size={16} className="mt-0.5 shrink-0 text-[#1E4D38]" />
+                                  <span>{details.shippingAddress || "Standard delivery address"}</span>
+                                </div>
+                              </section>
                             </div>
                           </div>
                         </div>
                       )}
                     </div>
                   )}
-                </div>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
       </main>
 
-      {/* Universal Store Footer */}
-      <HomeFooter />
+      <CinematicFooter />
     </div>
   );
 }
 
+/** Pending → Confirmed → Shipped → Delivered, with the current step filled in */
+function Tracker({ status }: { status: OrderStatus }) {
+  if (status === "Cancelled") {
+    return (
+      <div className="flex items-center gap-2 rounded-2xl bg-[#ECE7E0] px-4 py-3 text-sm text-stone-600">
+        <XCircle className="h-4 w-4" />
+        This order was cancelled.
+      </div>
+    );
+  }
+  const current = STEPS.indexOf(status);
+  return (
+    <ol className="flex items-center">
+      {STEPS.map((step, i) => {
+        const done = i <= current;
+        return (
+          <li key={step} className={`flex items-center ${i < STEPS.length - 1 ? "flex-1" : ""}`}>
+            <div className="flex flex-col items-center gap-1.5">
+              <span
+                className={`grid h-7 w-7 place-items-center rounded-full text-[11px] font-bold transition-colors ${
+                  done ? "bg-[#1E4D38] text-white" : "border border-stone-300 bg-white text-stone-400"
+                }`}
+              >
+                {done ? <CheckCircle2 className="h-4 w-4" /> : i + 1}
+              </span>
+              <span className={`text-[11px] font-semibold ${done ? "text-[#1E4D38]" : "text-stone-400"}`}>{step}</span>
+            </div>
+            {i < STEPS.length - 1 && (
+              <span className={`mx-2 mb-5 h-0.5 flex-1 rounded-full ${i < current ? "bg-[#1E4D38]" : "bg-stone-200"}`} />
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** a calm beige panel for the signed-out and empty states */
+function Panel({
+  Icon,
+  title,
+  text,
+  children,
+}: {
+  Icon: typeof Clock;
+  title: React.ReactNode;
+  text: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="rounded-[2rem] border border-stone-200/70 bg-[#F3EEE5] px-6 py-16 sm:py-20 text-center">
+      <div className="mx-auto max-w-lg">
+        <span className="mx-auto mb-6 grid h-16 w-16 place-items-center rounded-full bg-[#FAF7F2] shadow-sm">
+          <Icon className="h-7 w-7 text-[#1E4D38]" />
+        </span>
+        <h2 className="font-serif text-4xl sm:text-5xl tracking-tight leading-[1.05] text-stone-900">{title}</h2>
+        <p className="mt-4 text-base text-stone-500 leading-relaxed">{text}</p>
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">{children}</div>
+      </div>
+    </section>
+  );
+}
