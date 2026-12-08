@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Heart, Check, Plus, ShoppingBag } from "lucide-react";
+import { Heart, Check, Plus, ShoppingBag, Flame, type LucideIcon } from "lucide-react";
 import { Product } from "@/types/store";
 import { formatINR } from "@/lib/format";
 import { useCart } from "@/context/CartContext";
@@ -14,16 +14,25 @@ interface ProductCardProps {
   product: Product;
   viewMode?: "grid" | "list";
   compact?: boolean;
+  /** Fill the parent's height (used by the masonry grid) instead of a fixed card height. */
+  fill?: boolean;
   onAddToCart?: (product: Product) => void;
   onToggleFavorite?: (product: Product, isFav: boolean) => void;
+  /** Optional highlight shown under the stock pill, e.g. "Best seller" (grid view only). */
+  badge?: string;
+  /** Icon for the badge; defaults to a flame. */
+  badgeIcon?: LucideIcon;
 }
 
 export function ProductCard({
   product,
   viewMode = "grid",
   compact = false,
+  fill = false,
   onAddToCart,
   onToggleFavorite,
+  badge,
+  badgeIcon: BadgeIcon = Flame,
 }: ProductCardProps) {
   const router = useRouter();
   const { data: session } = authClient.useSession();
@@ -69,7 +78,7 @@ export function ProductCard({
 
   // Format currency cleanly like ₹499 (without .00 if whole)
   const formattedPrice = formatINR(product.price).replace(/\.00$/, "");
-  const isInStock = (product.currentStock ?? 1) > 0;
+  const isInStock = (product.currentStock ?? 0) > 0;
 
   // --- LIST VIEW PRESENTATION ---
   if (viewMode === "list") {
@@ -192,7 +201,7 @@ export function ProductCard({
   return (
     <div
       onClick={handleCardClick}
-      className={`group relative flex flex-col justify-end ${compact ? "h-[240px] sm:h-[260px]" : "h-[280px] sm:h-[320px] md:h-[340px]"
+      className={`group relative flex flex-col justify-end ${fill ? "h-full" : compact ? "h-[240px] sm:h-[260px]" : "h-[280px] sm:h-[320px] md:h-[340px]"
         } rounded-3xl overflow-hidden bg-stone-900 border border-stone-200/50 shadow-sm hover:shadow-xl transition-all duration-300 hover:-translate-y-1.5 cursor-pointer`}
     >
       {/* Full-bleed Product Image */}
@@ -227,8 +236,8 @@ export function ProductCard({
         />
       </button>
 
-      {/* In Stock Badge (Top-Left) */}
-      <div className="absolute top-3 left-3 z-20">
+      {/* In Stock Badge (Top-Left), plus optional highlight badge */}
+      <div className="absolute top-3 left-3 z-20 flex flex-col items-start gap-1.5">
         <span
           className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold backdrop-blur-md ${isInStock
               ? "bg-black/40 text-emerald-300 border border-emerald-500/30"
@@ -241,6 +250,12 @@ export function ProductCard({
           />
           {isInStock ? "In Stock" : "Out of Stock"}
         </span>
+        {badge && (
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#F6C9A8] text-[#712B13] shadow-sm">
+            <BadgeIcon className="w-3 h-3" aria-hidden="true" />
+            {badge}
+          </span>
+        )}
       </div>
 
       {/* Bottom Content / Info Overlay */}
@@ -257,7 +272,7 @@ export function ProductCard({
         </div>
 
         {/* Product Title */}
-        <h3 className="text-base sm:text-lg font-bold text-white tracking-tight leading-snug line-clamp-1 group-hover:text-[#D2E878] transition-colors">
+        <h3 className="text-base sm:text-lg font-bold text-white tracking-tight leading-snug line-clamp-1">
           {product.productName}
         </h3>
 
@@ -271,8 +286,8 @@ export function ProductCard({
             onClick={handleAddToCartClick}
             disabled={!product.isActive || !isInStock}
             className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-all duration-200 cursor-pointer ${isAdded
-                ? "bg-[#D2E878] text-[#1B382B] shadow-sm font-bold"
-                : "bg-white hover:bg-[#D2E878] text-stone-900 hover:text-[#1B382B] shadow-md active:scale-95"
+                ? "bg-[#1E4D38] text-white shadow-sm font-bold"
+                : "bg-white hover:bg-[#EAF3E7] text-stone-900 hover:text-[#1E4D38] shadow-md active:scale-95"
               } disabled:bg-white/20 disabled:text-white/40 disabled:cursor-not-allowed`}
           >
             {isAdded ? (

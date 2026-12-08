@@ -21,7 +21,7 @@ import {
 import { Navbar } from "@/components/store/Navbar";
 import { authClient } from "@/lib/auth-client";
 import { fetchApi } from "@/lib/api";
-import { UserProfile, UserAddress } from "@/data/mockProfileData";
+import { UserProfile, UserAddress } from "@/types/profile";
 
 export function ProfileClient() {
   const router = useRouter();

@@ -1,84 +1,50 @@
 "use client";
 
-import React, { useRef, useState, useEffect, useCallback } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { Category } from "@/types/store";
-import { MOCK_CATEGORIES } from "@/data/mockStoreData";
-import { CategoryCard } from "./CategoryCard";
 import SplitText from "@/components/ui/SplitText";
+import CircularCarousel from "@/components/ui/CircularCarousel";
 
 interface CategorySectionProps {
   categories?: Category[];
   onSelectCategory?: (category: Category) => void;
 }
 
-export function CategorySection({
-  categories = MOCK_CATEGORIES,
-  onSelectCategory,
-}: CategorySectionProps) {
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const isHoveredRef = useRef(false);
-  const isInteractingRef = useRef(false);
-  const resumeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+const categoryHref = (category: Category) =>
+  `/products?category=${encodeURIComponent(category.categoryName)}`;
 
-  // Triple the list to create a seamless infinite scrolling loop
-  const displayCategories = [...categories, ...categories, ...categories];
+export function CategorySection({ categories = [], onSelectCategory }: CategorySectionProps) {
+  const [active, setActive] = useState(0);
 
-  const handleManualScroll = useCallback((direction: "left" | "right") => {
-    const el = scrollContainerRef.current;
-    if (!el) return;
+  const items = useMemo(
+    () =>
+      categories.map((c) => ({
+        src: c.imageUrl,
+        alt: c.categoryName,
+        title: c.categoryName,
+        subtitle:
+          c.itemCount !== undefined
+            ? `${c.itemCount} ${c.itemCount === 1 ? "product" : "products"}`
+            : "",
+      })),
+    [categories]
+  );
 
-    // Pause auto-rotation while user is interacting manually
-    isInteractingRef.current = true;
-    if (resumeTimeoutRef.current) clearTimeout(resumeTimeoutRef.current);
-    resumeTimeoutRef.current = setTimeout(() => {
-      isInteractingRef.current = false;
-    }, 2500);
+  const current = categories[active] ?? categories[0];
 
-    const scrollAmount = 320;
-    el.scrollBy({
-      left: direction === "left" ? -scrollAmount : scrollAmount,
-      behavior: "smooth",
-    });
-  }, []);
-
-  // Continuous smooth auto-rotation animation loop (moving to the right / clockwise)
-  useEffect(() => {
-    const el = scrollContainerRef.current;
-    if (!el) return;
-
-    let animationFrameId: number;
-    const speed = 0.65; // Slow, pleasant continuous motion (pixels per frame)
-
-    const step = () => {
-      if (el && !isHoveredRef.current && !isInteractingRef.current) {
-        el.scrollLeft += speed;
-
-        // Reset scroll position seamlessly when reaching 2/3 of the infinite rail
-        const oneThird = el.scrollWidth / 3;
-        if (el.scrollLeft >= oneThird * 2) {
-          el.scrollLeft -= oneThird;
-        } else if (el.scrollLeft <= 0) {
-          el.scrollLeft += oneThird;
-        }
-      }
-      animationFrameId = requestAnimationFrame(step);
-    };
-
-    animationFrameId = requestAnimationFrame(step);
-
-    return () => {
-      cancelAnimationFrame(animationFrameId);
-      if (resumeTimeoutRef.current) clearTimeout(resumeTimeoutRef.current);
-    };
-  }, [displayCategories.length]);
+  // Clicking the front card (or pressing Enter) opens it; clicking any other card turns it to the front.
+  const handleItemClick = (_item: unknown, index: number) => {
+    if (index !== active) return;
+    const category = categories[index];
+    if (category) onSelectCategory?.(category);
+  };
 
   return (
-    <section id="categories" className="py-12 sm:py-16 overflow-hidden">
-      {/* Header stays aligned with page max width */}
+    <section id="categories" className="pt-12 pb-4 sm:pt-16 sm:pb-6 lg:pt-28 overflow-hidden scroll-mt-20">
       <div className="max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Section Header */}
-        <div className="text-center mb-8 sm:mb-12 max-w-3xl mx-auto px-4">
+        <div className="text-center mb-4 sm:mb-6 max-w-3xl mx-auto px-4">
           <span className="text-xs sm:text-sm font-bold tracking-widest uppercase text-stone-500 block mb-2 sm:mb-3">
             Shop by Category
           </span>
@@ -91,52 +57,50 @@ export function CategorySection({
             delay={30}
             duration={0.8}
           >
-            <span>Explore Our</span>
-            <span className="text-[#215E3F] inline-block ml-3 sm:ml-4">Categories</span>
+            <span>Explore Our</span>{" "}
+            <span className="text-[#215E3F] inline-block font-serif italic font-medium tracking-normal">Categories</span>
           </SplitText>
         </div>
       </div>
 
-      {/* Full-bleed Carousel Container (Spans 100% of the screen from edge to edge) */}
-      <div 
-        className="relative group w-full"
-        onMouseEnter={() => { isHoveredRef.current = true; }}
-        onMouseLeave={() => { isHoveredRef.current = false; }}
-      >
-        {/* Scrollable Categories List */}
-        <div
-          ref={scrollContainerRef}
-          className="flex gap-4 sm:gap-5 overflow-x-auto no-scrollbar scroll-smooth pb-4 px-4 sm:px-6 lg:px-8 w-full"
-        >
-          {displayCategories.map((category, idx) => (
-            <CategoryCard
-              key={`${category.categoryId}-${idx}`}
-              category={category}
-              onSelectCategory={onSelectCategory}
-            />
-          ))}
+      {categories.length === 0 ? (
+        <div className="h-[340px] sm:h-[520px] flex items-center justify-center" aria-hidden="true">
+          <div className="h-56 w-48 rounded-3xl bg-stone-200/70 animate-pulse" />
         </div>
+      ) : (
+        <>
+          <div className="relative w-full h-[340px] sm:h-[520px] text-stone-900">
+            <CircularCarousel
+              items={items}
+              preset="cylinder"
+              intro="rise"
+              cardWidth={230}
+              aspectRatio={0.8}
+              gap={22}
+              speed={12}
+              cornerRadius={22}
+              fadeColor="#FAF7F2"
+              depthFade={0.7}
+              captions
+              onChange={setActive}
+              onItemClick={handleItemClick}
+            />
+          </div>
 
-        {/* Category Carousel Arrow:
-            Circular 32px white button with 0 4px 24px rgba(0,0,0,0.12) shadow.
-            Contains a 16px ink-black right-chevron. Sits at the right edge of any horizontal product rail, vertically centered. */}
-        <button
-          onClick={() => handleManualScroll("right")}
-          aria-label="Fast advance categories"
-          className="flex absolute right-4 sm:right-6 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-white items-center justify-center cursor-pointer shadow-[0_4px_24px_rgba(0,0,0,0.12)] hover:scale-110 active:scale-95 transition-all border border-black/5"
-        >
-          <ChevronRight className="w-4 h-4 text-[#111111]" />
-        </button>
-
-        {/* Left Arrow on rail */}
-        <button
-          onClick={() => handleManualScroll("left")}
-          aria-label="Previous categories"
-          className="hidden sm:flex absolute left-4 sm:left-6 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-white items-center justify-center cursor-pointer shadow-[0_4px_24px_rgba(0,0,0,0.12)] hover:scale-110 active:scale-95 transition-all border border-black/5"
-        >
-          <ChevronLeft className="w-4 h-4 text-[#111111]" />
-        </button>
-      </div>
+          <div className="mt-2 flex flex-col items-center gap-3 px-4">
+            {current && (
+              <Link
+                href={categoryHref(current)}
+                className="inline-flex items-center gap-2 rounded-full bg-[#1E4D38] px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-[#163C2B] group"
+              >
+                Shop {current.categoryName}
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+              </Link>
+            )}
+            <p className="text-sm text-stone-600">Drag to spin, or click a category to bring it forward</p>
+          </div>
+        </>
+      )}
     </section>
   );
 }

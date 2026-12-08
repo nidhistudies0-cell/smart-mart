@@ -13,13 +13,9 @@ import {
   ArrowRight,
   RotateCcw,
   Truck,
-  Ticket,
   Leaf,
   ShieldCheck,
   Package,
-  X,
-  CheckCircle2,
-  AlertCircle,
 } from "lucide-react";
 import { Navbar } from "@/components/store/Navbar";
 import { useCart } from "@/context/CartContext";
@@ -38,11 +34,7 @@ export default function CartPage() {
     lineItemCount,
     subtotal,
     deliveryFee,
-    discountAmount,
     finalTotal,
-    appliedCoupon,
-    applyCoupon,
-    removeCoupon,
     showToast,
   } = useCart();
 
@@ -53,10 +45,6 @@ export default function CartPage() {
 
   // Clear cart modal state
   const [showClearModal, setShowClearModal] = useState(false);
-
-  // Coupon input state
-  const [couponInput, setCouponInput] = useState("");
-  const [couponError, setCouponError] = useState<string | null>(null);
 
   // Synchronize selection if items change
   const currentItemIds = items.map((i) => i.product.productId);
@@ -105,22 +93,6 @@ export default function CartPage() {
 
   const handleUpdateCart = () => {
     showToast("Cart is up to date!");
-  };
-
-  const handleApplyCoupon = (e: React.FormEvent) => {
-    e.preventDefault();
-    setCouponError(null);
-    if (!couponInput.trim()) {
-      setCouponError("Please enter a coupon code");
-      return;
-    }
-    const res = applyCoupon(couponInput);
-    if (res.success) {
-      setCouponInput("");
-      setCouponError(null);
-    } else {
-      setCouponError(res.message);
-    }
   };
 
   return (
@@ -217,8 +189,8 @@ export default function CartPage() {
                     const isChecked = activeSelectedIds.includes(
                       product.productId
                     );
-                    const isInStock = (product.currentStock ?? 1) > 0;
-                    const maxStock = product.currentStock ?? 999;
+                    const isInStock = (product.currentStock ?? 0) > 0;
+                    const maxStock = product.currentStock ?? 0;
                     const lineSubtotal = formatINR(
                       product.price * quantity
                     ).replace(/\.00$/, "");
@@ -385,15 +357,6 @@ export default function CartPage() {
                       </span>
                     )}
                   </div>
-
-                  {discountAmount > 0 && (
-                    <div className="flex justify-between items-center text-emerald-700">
-                      <span>Coupon Discount</span>
-                      <span className="font-bold">
-                        -{formatINR(discountAmount).replace(/\.00$/, "")}
-                      </span>
-                    </div>
-                  )}
                 </div>
 
                 <div className="pt-3 border-t border-stone-100 flex justify-between items-baseline">
@@ -412,7 +375,7 @@ export default function CartPage() {
                     <span className="font-bold text-stone-900 block">
                       {subtotal >= 1000 || deliveryFee === 0
                         ? "You are eligible for free delivery!"
-                        : "You are eligible for free delivery!"}
+                        : `Free delivery on orders above ${formatINR(1000).replace(/\.00$/, "")}`}
                     </span>
                     <span className="text-stone-600 block mt-0.5">
                       {subtotal >= 1000 || deliveryFee === 0
@@ -434,70 +397,6 @@ export default function CartPage() {
                 </Link>
               </div>
 
-              {/* Card 2: Have a Coupon Code? */}
-              <div className="bg-white rounded-3xl border border-stone-200/80 p-5 shadow-2xs">
-                <div className="flex items-center gap-2 mb-3">
-                  <Ticket className="w-4 h-4 text-[#1E4D38]" />
-                  <h3 className="text-xs sm:text-sm font-bold text-stone-900">
-                    Have a Coupon Code?
-                  </h3>
-                </div>
-
-                {appliedCoupon ? (
-                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#EAF3E7] border border-[#D5E5D1]">
-                    <div className="flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-[#1E4D38]" />
-                      <div className="text-xs">
-                        <span className="font-bold text-stone-900 block">
-                          {appliedCoupon.code}
-                        </span>
-                        <span className="text-[11px] text-stone-600 block">
-                          {appliedCoupon.description}
-                        </span>
-                      </div>
-                    </div>
-                    <button
-                      onClick={removeCoupon}
-                      aria-label="Remove coupon"
-                      className="p-1 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-white/80 transition cursor-pointer"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ) : (
-                  <form onSubmit={handleApplyCoupon} className="space-y-2">
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={couponInput}
-                        onChange={(e) => {
-                          setCouponInput(e.target.value);
-                          setCouponError(null);
-                        }}
-                        placeholder="Enter coupon code"
-                        className="flex-1 px-3 py-2 text-xs sm:text-sm bg-[#FCFAF7] border border-stone-200 rounded-xl text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D38]/20 focus:border-[#1E4D38]"
-                      />
-                      <button
-                        type="submit"
-                        className="px-4 py-2 rounded-xl bg-[#EAF3E7] hover:bg-[#D8E9D4] text-[#1E4D38] font-bold text-xs sm:text-sm border border-[#D5E5D1] transition-colors cursor-pointer shrink-0"
-                      >
-                        Apply
-                      </button>
-                    </div>
-
-                    {couponError && (
-                      <p className="text-[11px] text-rose-600 flex items-center gap-1">
-                        <AlertCircle className="w-3 h-3 shrink-0" />
-                        <span>{couponError}</span>
-                      </p>
-                    )}
-
-                    <div className="text-[11px] text-stone-400 pt-1">
-                      Try demo codes: <span className="font-bold text-stone-600">SAVE50</span>, <span className="font-bold text-stone-600">SMARTMART10</span>, or <span className="font-bold text-stone-600">FREESHIP</span>
-                    </div>
-                  </form>
-                )}
-              </div>
 
               {/* Card 3: Why Shop with SmartMart? (Benefits Section) */}
               <div className="bg-white rounded-3xl border border-stone-200/80 p-5 shadow-2xs">

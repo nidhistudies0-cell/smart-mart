@@ -5,8 +5,8 @@ import { ProductToolbar } from "@/components/store/ProductToolbar";
 import { ProductFilters } from "@/components/store/ProductFilters";
 import { ProductGrid } from "@/components/store/ProductGrid";
 import { Pagination } from "@/components/store/Pagination";
-import { ALL_PRODUCTS } from "@/data/mockStoreData";
-import { Product, SortOption, ViewMode } from "@/types/store";
+import { useCatalog } from "@/lib/catalog";
+import { SortOption, ViewMode } from "@/types/store";
 import { X, Filter, Package } from "lucide-react";
 
 const ITEMS_PER_PAGE = 10;
@@ -15,12 +15,18 @@ export default function AdminProductsPage() {
   // State
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [maxPrice, setMaxPrice] = useState<number>(500);
+  const [maxPriceFilter, setMaxPrice] = useState<number | null>(null);
   const [availability, setAvailability] = useState<"all" | "in-stock" | "out-of-stock">("all");
   const [sortBy, setSortBy] = useState<SortOption>("relevance");
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const { products, categories, loading, error } = useCatalog({ activeOnly: false });
+  const priceCeiling = useMemo(
+    () => Math.max(10, Math.ceil(Math.max(0, ...products.map((p) => p.price)) / 10) * 10),
+    [products]
+  );
+  const maxPrice = maxPriceFilter ?? priceCeiling;
 
   // Handle Category selection
   const handleSelectCategory = (cat: string) => {
@@ -36,7 +42,7 @@ export default function AdminProductsPage() {
 
   // Filter & Sort Logic
   const filteredProducts = useMemo(() => {
-    let result = [...ALL_PRODUCTS];
+    let result = [...products];
 
     // Category Filter
     if (selectedCategory && selectedCategory !== "all") {
@@ -88,13 +94,13 @@ export default function AdminProductsPage() {
     }
 
     return result;
-  }, [selectedCategory, searchQuery, maxPrice, availability, sortBy]);
+  }, [products, selectedCategory, searchQuery, maxPrice, availability, sortBy]);
 
   // Reset Filters
   const handleResetFilters = () => {
     setSelectedCategory("all");
     setSearchQuery("");
-    setMaxPrice(500);
+    setMaxPrice(null);
     setAvailability("all");
     setSortBy("relevance");
     setCurrentPage(1);
@@ -110,11 +116,11 @@ export default function AdminProductsPage() {
   const activeFiltersCount = useMemo(() => {
     let count = 0;
     if (selectedCategory !== "all") count++;
-    if (maxPrice < 500) count++;
+    if (maxPriceFilter !== null && maxPriceFilter < priceCeiling) count++;
     if (availability !== "all") count++;
     if (searchQuery.trim()) count++;
     return count;
-  }, [selectedCategory, maxPrice, availability, searchQuery]);
+  }, [selectedCategory, maxPriceFilter, priceCeiling, availability, searchQuery]);
 
   return (
     <div className="space-y-6">
@@ -125,7 +131,7 @@ export default function AdminProductsPage() {
             Products <span className="text-[#207B4A]">Catalog</span>
           </h1>
           <p className="text-sm text-[#66766B] mt-1">
-            Browse and preview store products within the admin panel.
+            Live product catalog from the database, including inactive products.
           </p>
         </div>
       </div>
@@ -152,6 +158,8 @@ export default function AdminProductsPage() {
               setCurrentPage(1);
             }}
             onResetFilters={handleResetFilters}
+            categoriesList={categories}
+            priceCeiling={priceCeiling}
           />
         </div>
 
@@ -183,11 +191,13 @@ export default function AdminProductsPage() {
           />
 
           {/* Product Grid / List */}
-          <ProductGrid
+          {loading && <p className="text-sm text-[#66766B] py-12 text-center">Loading products...</p>}
+          {error && <p className="text-sm text-red-600 py-12 text-center">Could not load products: {error}</p>}
+          {!loading && !error && <ProductGrid
             products={paginatedProducts}
             viewMode={viewMode}
             onResetFilters={handleResetFilters}
-          />
+          />}
 
           {/* Pagination */}
           <Pagination
@@ -249,6 +259,8 @@ export default function AdminProductsPage() {
                   handleResetFilters();
                   setMobileFiltersOpen(false);
                 }}
+                categoriesList={categories}
+                priceCeiling={priceCeiling}
               />
             </div>
           </div>

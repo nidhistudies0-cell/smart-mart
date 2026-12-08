@@ -7,7 +7,8 @@ import { Search, ShoppingBag, Heart, Menu, X, ChevronDown, LogOut, Shield, Arrow
 import { authClient } from "@/lib/auth-client";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
-import { ALL_PRODUCTS } from "@/data/mockStoreData";
+import { fetchProducts } from "@/lib/catalog";
+import { Product } from "@/types/store";
 
 interface NavbarProps {
   cartCount?: number;
@@ -51,13 +52,22 @@ export function Navbar({
   }, [isHome]);
 
   // Real-time suggestions from catalog
-  const searchSuggestions = activeSearchQuery.trim().length >= 1
-    ? ALL_PRODUCTS.filter((p) =>
-        p.productName.toLowerCase().includes(activeSearchQuery.toLowerCase()) ||
-        (p.categoryName && p.categoryName.toLowerCase().includes(activeSearchQuery.toLowerCase())) ||
-        (p.description && p.description.toLowerCase().includes(activeSearchQuery.toLowerCase()))
-      ).slice(0, 5)
-    : [];
+  const [suggestionResults, setSuggestionResults] = useState<Product[]>([]);
+  const searchSuggestions = activeSearchQuery.trim() ? suggestionResults : [];
+  useEffect(() => {
+    const q = activeSearchQuery.trim();
+    if (!q) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      fetchProducts({ search: q, isActive: "true" })
+        .then((rows) => active && setSuggestionResults(rows.slice(0, 5)))
+        .catch(() => active && setSuggestionResults([]));
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [activeSearchQuery]);
 
   // Close search dropdown on click outside
   useEffect(() => {
@@ -72,6 +82,15 @@ export function Navbar({
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  // Already on the home page: glide back to the top instead of re-navigating
+  const handleHomeClick = (e: React.MouseEvent) => {
+    setMobileMenuOpen(false);
+    if (isHome) {
+      e.preventDefault();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
 
   const handleSearchSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -158,8 +177,19 @@ export function Navbar({
           <div className="flex items-center gap-6 sm:gap-8">
             <nav className="hidden md:flex items-center gap-6 sm:gap-8 text-sm font-medium">
               <Link
+                href="/"
+                onClick={handleHomeClick}
+                aria-current={isHome ? "page" : undefined}
+                className={`transition-colors hover:opacity-80 ${isHome ? "font-semibold" : ""} ${
+                  isTransparent ? "text-white/90 hover:text-white" : "text-stone-700 hover:text-stone-900"
+                }`}
+              >
+                Home
+              </Link>
+              <Link
                 href="/products"
-                className={`transition-colors hover:opacity-80 ${
+                aria-current={pathname?.startsWith("/products") ? "page" : undefined}
+                className={`transition-colors hover:opacity-80 ${pathname?.startsWith("/products") ? "font-semibold" : ""} ${
                   isTransparent ? "text-white/90 hover:text-white" : "text-stone-700 hover:text-stone-900"
                 }`}
               >
@@ -176,14 +206,41 @@ export function Navbar({
             </nav>
 
             {/* Minimal Icons: Search & Cart */}
-            <div className="flex items-center gap-3 sm:gap-4">
+            <div className="flex items-center gap-1.5 sm:gap-4">
               {/* Search Toggle / Trigger */}
               <div ref={searchContainerRef} className="relative">
+                {/* Desktop: always-visible search bar */}
+                <form onSubmit={handleSearchSubmit} role="search" className="hidden lg:block relative">
+                  <Search
+                    className={`absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none ${
+                      isTransparent ? "text-white/70" : "text-stone-400"
+                    }`}
+                  />
+                  <label htmlFor="navbar-search" className="sr-only">Search products</label>
+                  <input
+                    id="navbar-search"
+                    type="search"
+                    value={activeSearchQuery}
+                    onChange={(e) => {
+                      handleSearchChange(e.target.value);
+                      setIsSearchOpen(true);
+                    }}
+                    onFocus={() => setIsSearchOpen(true)}
+                    placeholder="Search groceries…"
+                    className={`w-64 xl:w-80 pl-10 pr-4 py-2.5 text-sm rounded-full border transition-colors focus:outline-none ${
+                      isTransparent
+                        ? "bg-white/10 border-white/20 text-white placeholder:text-white/60 backdrop-blur-md focus:bg-white/15 focus:border-white/40"
+                        : "bg-white border-stone-200 text-stone-800 placeholder:text-stone-400 focus:ring-2 focus:ring-[#215E3F]/20 focus:border-[#215E3F]"
+                    }`}
+                  />
+                </form>
+
+                {/* Mobile / tablet: icon that opens the search dropdown */}
                 <button
                   type="button"
                   onClick={() => setIsSearchOpen(!isSearchOpen)}
                   aria-label="Search store"
-                  className={`p-2 rounded-full transition-colors cursor-pointer ${
+                  className={`lg:hidden p-2 rounded-full transition-colors cursor-pointer ${
                     isTransparent
                       ? "text-white hover:bg-white/15"
                       : "text-stone-700 hover:bg-stone-100 hover:text-stone-900"
@@ -194,8 +251,8 @@ export function Navbar({
 
                 {/* Search Overlay / Dropdown */}
                 {isSearchOpen && (
-                  <div className="absolute right-0 top-full mt-3 w-80 sm:w-96 bg-white text-stone-900 rounded-2xl shadow-2xl border border-stone-200/90 overflow-hidden z-50 p-3 animate-in fade-in slide-in-from-top-2 duration-150">
-                    <form onSubmit={handleSearchSubmit} className="relative mb-2">
+                  <div className={`${activeSearchQuery.trim() ? "" : "lg:hidden"} absolute right-0 top-full mt-3 w-80 sm:w-96 bg-white text-stone-900 rounded-2xl shadow-2xl border border-stone-200/90 overflow-hidden z-50 p-3 animate-in fade-in slide-in-from-top-2 duration-150`}>
+                    <form onSubmit={handleSearchSubmit} className="relative mb-2 lg:hidden">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-stone-400">
                         <Search className="w-4 h-4" />
                       </div>
@@ -247,7 +304,7 @@ export function Navbar({
                   }
                 }}
                 aria-label={`Wishlist with ${wishlistCount} items`}
-                className={`relative p-2 rounded-full transition-colors cursor-pointer ${
+                className={`hidden sm:block relative p-2 rounded-full transition-colors cursor-pointer ${
                   isTransparent
                     ? "text-white hover:bg-white/15"
                     : "text-stone-700 hover:bg-stone-100 hover:text-stone-900"
@@ -363,13 +420,13 @@ export function Navbar({
               ) : (
                 <Link
                   href="/login"
-                  className={`text-xs font-semibold px-3.5 py-1.5 rounded-full transition-all ${
+                  className={`hidden sm:inline-block whitespace-nowrap shrink-0 text-xs font-semibold px-3.5 py-1.5 rounded-full transition-all ${
                     isTransparent
                       ? "text-white bg-white/15 hover:bg-white/25 backdrop-blur-sm"
                       : "text-stone-800 bg-stone-100 hover:bg-stone-200"
                   }`}
                 >
-                  Log In
+                  Log in
                 </Link>
               )}
 
@@ -390,6 +447,14 @@ export function Navbar({
         {/* Mobile Dropdown Menu */}
         {mobileMenuOpen && (
           <div className="md:hidden py-4 border-t border-white/20 bg-stone-900/95 backdrop-blur-lg rounded-2xl p-4 my-2 text-white flex flex-col gap-3 shadow-2xl">
+            <Link
+              href="/"
+              onClick={handleHomeClick}
+              aria-current={isHome ? "page" : undefined}
+              className="px-3 py-2 text-sm font-semibold hover:bg-white/10 rounded-lg"
+            >
+              Home
+            </Link>
             <Link
               href="/products"
               onClick={() => setMobileMenuOpen(false)}
@@ -422,6 +487,15 @@ export function Navbar({
             >
               Categories
             </Link>
+            {!session?.user && (
+              <Link
+                href="/login"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-3 py-2 text-sm font-semibold hover:bg-white/10 rounded-lg border-t border-white/10 pt-3"
+              >
+                Log in
+              </Link>
+            )}
           </div>
         )}
       </div>

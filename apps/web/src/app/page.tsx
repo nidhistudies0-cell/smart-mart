@@ -1,125 +1,29 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Navbar } from "@/components/store/Navbar";
 import { HeroSection } from "@/components/store/HeroSection";
-import { BenefitsStrip } from "@/components/store/BenefitsStrip";
 import { CategorySection } from "@/components/store/CategorySection";
 import { FeaturedProducts } from "@/components/store/FeaturedProducts";
-import { PromoBanner } from "@/components/store/PromoBanner";
-import { WhyChooseSmartMart } from "@/components/store/WhyChooseSmartMart";
-import { HomeFooter } from "@/components/store/HomeFooter";
-import {
-  MOCK_CATEGORIES,
-  MOCK_FEATURED_PRODUCTS,
-  ALL_PRODUCTS,
-  BENEFITS_ITEMS,
-  WHY_CHOOSE_ITEMS,
-  HERO_STATS,
-} from "@/data/mockStoreData";
-import { Product, Category, HeroStat } from "@/types/store";
+import { BuyAgain } from "@/components/store/BuyAgain";
+import { FreshPromiseBento } from "@/components/store/FreshPromiseBento";
+import { CinematicFooter } from "@/components/ui/motion-footer";
+import { Product, Category } from "@/types/store";
 import { useCart } from "@/context/CartContext";
-import { fetchApi } from "@/lib/api";
+import { useCatalog } from "@/lib/catalog";
 
 export default function HomePage() {
   const { addToCart, showToast } = useCart();
   const router = useRouter();
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-  const [featuredProducts, setFeaturedProducts] = useState<Product[]>(MOCK_FEATURED_PRODUCTS);
-  const [categoriesList, setCategoriesList] = useState<Category[]>(MOCK_CATEGORIES);
-  const [heroStats, setHeroStats] = useState<HeroStat[]>(HERO_STATS);
+  const { products, categories, loading } = useCatalog();
 
-  // Fetch live products with currentStock from database
-  React.useEffect(() => {
-    let active = true;
-
-    Promise.all([
-      fetchApi<any[]>("/api/products").catch(() => null),
-      fetchApi<any[]>("/api/categories").catch(() => null),
-    ]).then(([prods, cats]) => {
-      if (!active) return;
-
-      if (prods && Array.isArray(prods) && prods.length > 0) {
-        const mapped: Product[] = prods.map((p) => {
-          const mockMatch = ALL_PRODUCTS.find(
-            (m) => m.productId === p.productId || m.productName.toLowerCase() === p.productName.toLowerCase()
-          );
-
-          return {
-            productId: p.productId,
-            productName: p.productName,
-            description: p.description || mockMatch?.description || "",
-            fullDescription: mockMatch?.fullDescription,
-            price: Number(p.price),
-            packageSize: mockMatch?.packageSize,
-            imageUrl: p.imageUrl || mockMatch?.imageUrl || "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=600&q=80",
-            images: mockMatch?.images || [p.imageUrl],
-            categoryId: p.categoryId,
-            categoryName: p.categoryName || mockMatch?.categoryName || "Grocery",
-            currentStock: p.currentStock !== undefined && p.currentStock !== null ? Number(p.currentStock) : (mockMatch?.currentStock ?? 0),
-            isActive: p.isActive !== false,
-            isPopular: mockMatch?.isPopular ?? false,
-            unitPrice: mockMatch?.unitPrice,
-            supplier: p.supplierName || mockMatch?.supplier,
-            expiryDate: p.expiryDate ? String(p.expiryDate) : mockMatch?.expiryDate,
-            highlights: mockMatch?.highlights,
-            storageInstructions: mockMatch?.storageInstructions,
-            nutritionalInfo: mockMatch?.nutritionalInfo,
-          };
-        });
-
-        // Filter for active popular products that are in stock (currentStock > 0), or top in-stock products
-        const inStockPopular = mapped.filter((p) => p.isPopular && (p.currentStock ?? 0) > 0);
-        const fallbackInStock = mapped.filter((p) => (p.currentStock ?? 0) > 0);
-        setFeaturedProducts(
-          inStockPopular.length >= 4
-            ? inStockPopular.slice(0, 5)
-            : fallbackInStock.length > 0
-            ? fallbackInStock.slice(0, 5)
-            : mapped.slice(0, 5)
-        );
-      }
-
-      if (cats && Array.isArray(cats) && cats.length > 0) {
-        setCategoriesList(
-          cats.map((c) => {
-            const mockC = MOCK_CATEGORIES.find((m) => m.categoryName.toLowerCase() === c.categoryName.toLowerCase());
-            // Calculate accurate item count from live products in this category
-            const countFromProds = Array.isArray(prods)
-              ? prods.filter(
-                  (p) =>
-                    p.categoryId === c.categoryId ||
-                    (p.categoryName && p.categoryName.toLowerCase() === c.categoryName.toLowerCase())
-                ).length
-              : undefined;
-
-            return {
-              categoryId: c.categoryId,
-              categoryName: c.categoryName,
-              slug: c.categoryName.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-              imageUrl: mockC?.imageUrl || "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=600&q=80",
-              itemCount: countFromProds !== undefined && countFromProds > 0 ? countFromProds : undefined,
-            };
-          })
-        );
-      }
-
-      // Compute dynamic, accurate hero stats from live database catalog
-      const totalProductCount = Array.isArray(prods) && prods.length > 0 ? prods.length : ALL_PRODUCTS.length;
-      const totalCategoryCount = Array.isArray(cats) && cats.length > 0 ? cats.length : MOCK_CATEGORIES.length;
-
-      setHeroStats([
-        { value: `${totalProductCount}+`, label: "Fresh Items" },
-        { value: "100%", label: "Organic & Fresh" },
-        { value: `${totalCategoryCount}+`, label: "Categories" },
-      ]);
-    });
-
-    return () => {
-      active = false;
-    };
-  }, []);
+  // Featured pool = in-stock products; FeaturedProducts picks a varied rail from it
+  const featuredProducts = useMemo(() => {
+    const inStock = products.filter((p) => (p.currentStock ?? 0) > 0);
+    return inStock.length > 0 ? inStock : products;
+  }, [products]);
 
   const handleAddToCart = (product: Product) => {
     addToCart(product, 1);
@@ -151,20 +55,29 @@ export default function HomePage() {
       {/* Main Content Sections - Hero starts right at top under transparent navbar */}
       <main className="flex-1">
         {/* B. Hero Section */}
-        <HeroSection stats={heroStats} />
+        <HeroSection
+          products={products}
+          categories={categories}
+          loading={loading}
+          onAddToCart={handleAddToCart}
+        />
 
-        {/* C. Benefits Strip */}
-        <BenefitsStrip items={BENEFITS_ITEMS} />
 
+        {/* Everything after the hero rides up over it like a curtain */}
+        <div className="hero-curtain-cover">
         {/* D. Shop by Category */}
         <CategorySection
-          categories={categoriesList}
+          categories={categories}
           onSelectCategory={handleSelectCategory}
         />
 
+        {/* Buy again (signed-in shoppers with past orders only) */}
+        <BuyAgain products={products} onAddToCart={handleAddToCart} />
+
         {/* E. Featured Products */}
         <FeaturedProducts
-          products={displayedProducts.length > 0 ? displayedProducts : MOCK_FEATURED_PRODUCTS}
+          products={displayedProducts}
+          loading={loading}
           onAddToCart={handleAddToCart}
           onViewAllClick={() => {
             setSelectedCategory(null);
@@ -172,15 +85,13 @@ export default function HomePage() {
           }}
         />
 
-        {/* F. Promotional Banner */}
-        <PromoBanner />
-
-        {/* G. Why Choose SmartMart? */}
-        <WhyChooseSmartMart items={WHY_CHOOSE_ITEMS} />
+        {/* F. Why SmartMart: promo + promises as a bento grid */}
+        <FreshPromiseBento products={products} loading={loading} />
+        </div>
       </main>
 
-      {/* H. Homepage Footer (Only on Homepage) */}
-      <HomeFooter />
+      {/* H. Cinematic curtain-reveal footer (Only on Homepage) */}
+      <CinematicFooter />
 
     </div>
   );

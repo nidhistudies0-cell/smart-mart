@@ -45,14 +45,6 @@ export interface BenefitItem {
   accentColor: "mint" | "peach";
 }
 
-export interface WhyChooseItem {
-  id: string;
-  title: string;
-  description: string;
-  icon: "prices" | "payments" | "returns" | "support";
-  accentColor: "peach" | "mint";
-}
-
 export interface HeroStat {
   label: string;
   value: string;

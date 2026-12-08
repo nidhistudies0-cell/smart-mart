@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, orders, orderDetails, product, customer, user, payment, eq, asc, desc, and, ilike } from "@smartmart/db";
+import { db, orders, orderDetails, product, customer, user, payment, eq, ne, asc, desc, and, ilike, sql } from "@smartmart/db";
 import { requireAuth, requireAdmin } from "../../middleware/auth.js";
 import { badRequest, notFound, forbidden } from "../../utils/httpError.js";
 
@@ -42,6 +42,38 @@ router.get("/", requireAuth, async (req, res, next) => {
       .leftJoin(user, eq(customer.userId, user.id))
       .where(conditions.length ? and(...conditions) : undefined)
       .orderBy(desc(orders.orderDate));
+    res.json(rows);
+  } catch (err) { next(err); }
+});
+
+// GET /api/orders/buy-again?limit=12
+// The signed-in customer's previously ordered (still active) products,
+// most recently ordered first. Must stay above GET /:id.
+router.get("/buy-again", requireAuth, async (req, res, next) => {
+  try {
+    const customerId = req.auth!.customerId;
+    if (!customerId) return res.json([]);
+    const limit = Math.min(Math.max(Number(req.query.limit) || 12, 1), 50);
+    const lastOrderedAt = sql<string>`max(${orders.orderDate})`;
+    const rows = await db
+      .select({
+        productId: orderDetails.productId,
+        lastOrderedAt,
+        timesOrdered: sql<number>`count(distinct ${orders.orderId})::int`,
+      })
+      .from(orderDetails)
+      .innerJoin(orders, eq(orderDetails.orderId, orders.orderId))
+      .innerJoin(product, eq(orderDetails.productId, product.productId))
+      .where(
+        and(
+          eq(orders.customerId, customerId),
+          ne(orders.orderStatus, "Cancelled"),
+          eq(product.isActive, true)
+        )
+      )
+      .groupBy(orderDetails.productId)
+      .orderBy(desc(lastOrderedAt), asc(orderDetails.productId))
+      .limit(limit);
     res.json(rows);
   } catch (err) { next(err); }
 });

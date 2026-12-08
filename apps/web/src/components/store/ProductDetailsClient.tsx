@@ -12,11 +12,9 @@ import {
   ChevronRight,
   ShieldCheck,
   Truck,
-  RotateCcw,
   Tag,
   Building2,
   Calendar,
-  Hash,
   CheckCircle2,
   Package,
   ArrowRight,
@@ -28,9 +26,8 @@ import { Navbar } from "./Navbar";
 import { ProductCard } from "./ProductCard";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
-import { ALL_PRODUCTS } from "@/data/mockStoreData";
+import { fetchProducts } from "@/lib/catalog";
 import { formatINR } from "@/lib/format";
-import { fetchApi } from "@/lib/api";
 
 interface ProductDetailsClientProps {
   product: Product;
@@ -42,37 +39,27 @@ export function ProductDetailsClient({ product: initialProduct }: ProductDetails
   const { addToCart } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
   const isFavorite = isInWishlist(initialProduct.productId);
-  const [product, setProduct] = useState<Product>(initialProduct);
+  const product = initialProduct;
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [activeTab, setActiveTab] = useState<"description" | "nutrition" | "shipping">("description");
   const [isAdded, setIsAdded] = useState(false);
   const [imgError, setImgError] = useState(false);
 
-  // Fetch live currentStock from DB
+  // Related products ("You May Also Like") from the same category in the DB
+  const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
   useEffect(() => {
     let active = true;
-
-    fetchApi<any>(`/api/products/${initialProduct.productId}`)
-      .then((data) => {
-        if (!active || !data) return;
-        setProduct((prev) => ({
-          ...prev,
-          productName: data.productName || prev.productName,
-          description: data.description || prev.description,
-          price: data.price ? Number(data.price) : prev.price,
-          categoryName: data.categoryName || prev.categoryName,
-          imageUrl: data.imageUrl || prev.imageUrl,
-          currentStock: data.currentStock !== undefined && data.currentStock !== null ? Number(data.currentStock) : prev.currentStock,
-          isActive: data.isActive !== undefined ? Boolean(data.isActive) : prev.isActive,
-        }));
+    fetchProducts({ categoryId: String(product.categoryId), isActive: "true" })
+      .then((rows) => {
+        if (!active) return;
+        setRelatedProducts(rows.filter((p) => p.productId !== product.productId).slice(0, 6));
       })
-      .catch(() => null);
-
+      .catch(() => active && setRelatedProducts([]));
     return () => {
       active = false;
     };
-  }, [initialProduct.productId]);
+  }, [product.categoryId, product.productId]);
 
   // Gallery images array
   const galleryImages =
@@ -82,8 +69,8 @@ export function ProductDetailsClient({ product: initialProduct }: ProductDetails
 
   const currentMainImage = galleryImages[selectedImageIndex] || product.imageUrl;
 
-  const isInStock = (product.currentStock ?? 1) > 0;
-  const maxStock = product.currentStock ?? 999;
+  const isInStock = (product.currentStock ?? 0) > 0;
+  const maxStock = product.currentStock ?? 0;
 
   // Quantity controls
   const handleDecrement = () => {
@@ -107,10 +94,6 @@ export function ProductDetailsClient({ product: initialProduct }: ProductDetails
     }
   };
 
-  // Related products ("You May Also Like")
-  const relatedProducts = ALL_PRODUCTS.filter(
-    (p) => p.productId !== product.productId
-  ).slice(0, 6);
 
   // Format currency cleanly like ₹499
   const formattedPrice = formatINR(product.price).replace(/\.00$/, "");
@@ -369,30 +352,17 @@ export function ProductDetailsClient({ product: initialProduct }: ProductDetails
                       Fast Delivery
                     </h4>
                     <p className="text-[11px] text-stone-600 mt-0.5">
-                      Get it within 2-3 days
+                      Get it within 1 day
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-white/70 flex items-center justify-center text-[#1E4D38] shrink-0 shadow-2xs">
-                    <RotateCcw className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-stone-900">
-                      Easy Returns
-                    </h4>
-                    <p className="text-[11px] text-stone-600 mt-0.5">
-                      Hassle-free returns
-                    </p>
-                  </div>
-                </div>
               </div>
 
             </div>
 
             {/* E. Product Metadata Row */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 sm:p-5 bg-white rounded-2xl border border-stone-200/80 mt-8 shadow-2xs">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 p-4 sm:p-5 bg-white rounded-2xl border border-stone-200/80 mt-8 shadow-2xs">
               {product.categoryName && (
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 rounded-xl bg-[#FAF5EE] flex items-center justify-center text-stone-600 shrink-0">
@@ -441,19 +411,6 @@ export function ProductDetailsClient({ product: initialProduct }: ProductDetails
                 </div>
               )}
 
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-[#FAF5EE] flex items-center justify-center text-stone-600 shrink-0">
-                  <Hash className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <span className="block text-[11px] text-stone-400 font-medium">
-                    Product ID
-                  </span>
-                  <span className="text-xs sm:text-sm font-bold text-stone-800 truncate block">
-                    P{product.productId}
-                  </span>
-                </div>
-              </div>
             </div>
 
           </div>
@@ -492,7 +449,7 @@ export function ProductDetailsClient({ product: initialProduct }: ProductDetails
                   : "font-medium text-stone-500 hover:text-stone-800"
               }`}
             >
-              Shipping & Returns
+              Delivery
             </button>
           </div>
 
@@ -612,15 +569,9 @@ export function ProductDetailsClient({ product: initialProduct }: ProductDetails
             {activeTab === "shipping" && (
               <div className="space-y-4 max-w-2xl text-sm text-stone-700 leading-relaxed">
                 <div className="space-y-1">
-                  <h4 className="font-bold text-stone-900 text-base">Standard Delivery</h4>
+                  <h4 className="font-bold text-stone-900 text-base">Next-Day Delivery</h4>
                   <p className="text-stone-600">
-                    All grocery orders are picked and packaged in temperature-controlled packaging and delivered within 2-3 business days. Free delivery applies automatically on orders over ₹499.
-                  </p>
-                </div>
-                <div className="space-y-1 pt-3 border-t border-stone-100">
-                  <h4 className="font-bold text-stone-900 text-base">Hassle-Free Returns</h4>
-                  <p className="text-stone-600">
-                    If you receive a damaged, expired, or incorrect item, return requests are accepted within 7 days of delivery. Refunds are processed immediately upon pickup.
+                    All grocery orders are picked and packaged in temperature-controlled packaging and delivered within 1 day. Free delivery applies automatically on orders over ₹1,000.
                   </p>
                 </div>
               </div>
@@ -629,6 +580,7 @@ export function ProductDetailsClient({ product: initialProduct }: ProductDetails
         </section>
 
         {/* G. You May Also Like Section */}
+        {relatedProducts.length > 0 && (
         <section className="mt-14 sm:mt-16">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-xl sm:text-2xl font-extrabold text-stone-900 tracking-tight">
@@ -654,6 +606,7 @@ export function ProductDetailsClient({ product: initialProduct }: ProductDetails
             ))}
           </div>
         </section>
+        )}
 
       </main>
     </div>

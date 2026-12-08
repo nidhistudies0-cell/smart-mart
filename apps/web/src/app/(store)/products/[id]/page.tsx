@@ -1,10 +1,23 @@
-import React from "react";
+import React, { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ALL_PRODUCTS, getProductById } from "@/data/mockStoreData";
+import { ApiProduct, mapProduct } from "@/lib/product-mapper";
+import { Product } from "@/types/store";
 import { ProductDetailsClient } from "@/components/store/ProductDetailsClient";
 import { Navbar } from "@/components/store/Navbar";
 import { ShoppingBag, ArrowLeft } from "lucide-react";
+
+export const dynamic = "force-dynamic";
+
+const getProduct = cache(async (id: string): Promise<Product | null> => {
+  if (!/^\d+$/.test(id)) return null;
+  const baseUrl = process.env.API_URL ?? "http://localhost:5001";
+  const res = await fetch(`${baseUrl}/api/products/${id}`, { cache: "no-store" });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Failed to load product ${id}: ${res.status}`);
+  const product = mapProduct((await res.json()) as ApiProduct);
+  return product.isActive ? product : null;
+});
 
 interface ProductPageProps {
   params: Promise<{ id: string }>;
@@ -14,7 +27,7 @@ export async function generateMetadata({
   params,
 }: ProductPageProps): Promise<Metadata> {
   const { id } = await params;
-  const product = getProductById(id);
+  const product = await getProduct(id);
 
   if (!product) {
     return {
@@ -31,15 +44,9 @@ export async function generateMetadata({
   };
 }
 
-export function generateStaticParams() {
-  return ALL_PRODUCTS.map((product) => ({
-    id: String(product.productId),
-  }));
-}
-
 export default async function ProductDetailPage({ params }: ProductPageProps) {
   const { id } = await params;
-  const product = getProductById(id);
+  const product = await getProduct(id);
 
   if (!product) {
     return (

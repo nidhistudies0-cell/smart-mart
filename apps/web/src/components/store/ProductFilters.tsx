@@ -3,7 +3,6 @@
 import React, { useState } from "react";
 import { ChevronUp, ChevronDown, Check, RotateCcw } from "lucide-react";
 import { SortOption } from "@/types/store";
-import { MOCK_CATEGORIES } from "@/data/mockStoreData";
 
 interface ProductFiltersProps {
   selectedCategory: string;
@@ -16,6 +15,7 @@ interface ProductFiltersProps {
   onSortByChange: (val: SortOption) => void;
   onResetFilters?: () => void;
   categoriesList?: { categoryId: number; categoryName: string }[];
+  priceCeiling?: number;
 }
 
 export function ProductFilters({
@@ -29,13 +29,14 @@ export function ProductFilters({
   onSortByChange,
   onResetFilters,
   categoriesList,
+  priceCeiling = 500,
 }: ProductFiltersProps) {
   const [categoriesOpen, setCategoriesOpen] = useState(true);
   const [priceOpen, setPriceOpen] = useState(true);
   const [availabilityOpen, setAvailabilityOpen] = useState(true);
   const [sortOpen, setSortOpen] = useState(true);
 
-  const sourceCategories = categoriesList && categoriesList.length > 0 ? categoriesList : MOCK_CATEGORIES;
+  const sourceCategories = categoriesList ?? [];
   const categories = [
     { id: "all", name: "All Categories" },
     ...sourceCategories.map((c) => ({ id: c.categoryName, name: c.categoryName })),
@@ -119,8 +120,8 @@ export function ProductFilters({
           <div className="mt-3.5 space-y-3">
             <input
               type="range"
-              min="20"
-              max="500"
+              min="0"
+              max={priceCeiling}
               step="10"
               value={maxPrice}
               onChange={(e) => onMaxPriceChange(Number(e.target.value))}
@@ -129,7 +130,7 @@ export function ProductFilters({
             <div className="flex items-center justify-between text-xs font-semibold text-stone-500">
               <span>₹0</span>
               <span className="text-[#1E4D38] font-bold">Up to ₹{maxPrice}</span>
-              <span>₹1000+</span>
+              <span>₹{priceCeiling}</span>
             </div>
           </div>
         )}
