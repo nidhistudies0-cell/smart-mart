@@ -14,11 +14,12 @@ import {
   Plus,
   Camera,
   X,
-  Check,
-  ChevronRight,
   Loader2,
 } from "lucide-react";
 import { Navbar } from "@/components/store/Navbar";
+import SpotlightCard from "@/components/ui/SpotlightCard";
+import { CinematicFooter } from "@/components/ui/motion-footer";
+import { useCart } from "@/context/CartContext";
 import { authClient } from "@/lib/auth-client";
 import { fetchApi } from "@/lib/api";
 import { UserProfile, UserAddress } from "@/types/profile";
@@ -74,15 +75,8 @@ export function ProfileClient() {
     tag: "home",
   });
 
-  // Toast feedback state
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => {
-      setToastMessage(null);
-    }, 3000);
-  };
+  // feedback goes through the shared popup stack
+  const { showToast } = useCart();
 
   // Fetch real profile from session and /api/me
   useEffect(() => {
@@ -246,48 +240,52 @@ export function ProfileClient() {
     }
   };
 
-  return (
-    <div className="min-h-screen flex flex-col bg-[#FAF7F2] text-stone-900 selection:bg-[#D3E2D3] selection:text-[#1A4731] relative overflow-hidden">
-      {/* Decorative organic background leaf illustration at top-right matching screenshot */}
-      <div
-        className="pointer-events-none absolute right-0 top-16 w-96 h-96 opacity-40 bg-no-repeat bg-contain bg-right-top"
-        style={{
-          backgroundImage: `radial-gradient(circle at top right, rgba(211,226,211,0.6) 0%, rgba(250,247,242,0) 70%)`,
-        }}
-      />
+  const hasAddress =
+    Boolean(profile.address.addressLine) && profile.address.addressLine !== "No address added yet";
 
-      {/* Navbar with customer-facing context */}
+  return (
+    <div className="min-h-screen flex flex-col bg-[#FAF7F2] text-stone-900 selection:bg-[#D3E2D3] selection:text-[#1A4731]">
       <Navbar />
 
-      <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full z-10">
-        {/* Breadcrumb matching reference: Home > Profile */}
-        <nav
-          aria-label="Breadcrumb"
-          className="flex items-center gap-2 text-xs sm:text-sm text-stone-500 mb-4"
-        >
-          <Link href="/" className="hover:text-[#1E4D38] transition-colors">
-            Home
-          </Link>
-          <ChevronRight className="w-3.5 h-3.5 text-stone-400" />
-          <span className="font-semibold text-stone-800">Profile</span>
-        </nav>
-
-        {/* Page Title & Subtitle */}
-        <div className="mb-8">
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-stone-900 tracking-tight">
-            My <span className="text-[#1E4D38]">Profile</span>
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-8 pt-8 sm:pt-12 pb-20 sm:pb-28">
+        {/* Header — same voice as the landing sections */}
+        <header className="text-center max-w-3xl mx-auto mb-8 sm:mb-12">
+          <span className="text-xs sm:text-sm font-bold tracking-widest uppercase text-stone-500 block mb-2 sm:mb-3">
+            Your account
+          </span>
+          <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold text-stone-900 tracking-tight leading-tight">
+            My <span className="text-[#215E3F] font-serif italic font-medium tracking-normal">Profile</span>
           </h1>
-          <p className="text-xs sm:text-sm text-stone-500 mt-1">
-            View and manage your personal information, address and orders.
+          <p className="mt-3 text-sm sm:text-base text-stone-500">
+            Your details, delivery address and orders in one place.
           </p>
-        </div>
+        </header>
 
-        {/* Top Hero Profile Banner Card */}
-        <div className="bg-white rounded-3xl border border-stone-200/80 p-6 sm:p-8 shadow-2xs mb-8 flex flex-col sm:flex-row items-center sm:items-center justify-between gap-6">
+        {/* Top profile card: dark green with a soft sage spotlight that follows the pointer */}
+        <SpotlightCard
+          theme="dark"
+          spotlightColor="#CFE3D3"
+          intensity={0.14}
+          spotlightSize={320}
+          softness={0.85}
+          borderGlow={0.45}
+          proximity={100}
+          smoothing={0.3}
+          grain={0.15}
+          className="mb-6 lg:mb-8 flex flex-col sm:flex-row items-center justify-between gap-6 text-[#FAF7F2]"
+          style={
+            {
+              "--spotlight-card-surface": "#173D2C",
+              "--spotlight-card-border": "rgba(250, 247, 242, 0.1)",
+              "--spotlight-card-shadow": "0 24px 50px -28px rgba(14, 38, 25, 0.7)",
+              borderRadius: "2rem",
+            } as React.CSSProperties
+          }
+        >
           <div className="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left">
             {/* Avatar Container with camera badge button */}
             <div className="relative">
-              <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-[#E5EFE2] overflow-hidden border-2 border-[#D5E5D1] flex items-center justify-center shadow-xs">
+              <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-[#24503B] overflow-hidden ring-4 ring-[#FAF7F2]/10 flex items-center justify-center">
                 {profile.avatarUrl ? (
                   <img
                     src={profile.avatarUrl}
@@ -295,7 +293,7 @@ export function ProfileClient() {
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  <span className="text-3xl font-extrabold text-[#1E4D38]">
+                  <span className="text-3xl font-extrabold text-[#CFE3D3]">
                     {profile.name.charAt(0)}
                   </span>
                 )}
@@ -303,7 +301,7 @@ export function ProfileClient() {
               <button
                 type="button"
                 onClick={() => showToast("Avatar photo upload will connect to cloud storage.")}
-                className="absolute bottom-1 right-1 w-8 h-8 rounded-full bg-white border border-stone-200 shadow-sm flex items-center justify-center text-stone-600 hover:text-[#1E4D38] hover:bg-stone-50 transition cursor-pointer"
+                className="absolute bottom-1 right-1 w-8 h-8 rounded-full bg-[#FAF7F2] shadow-sm flex items-center justify-center text-[#173D2C] hover:bg-white transition cursor-pointer"
                 title="Change Photo"
                 aria-label="Change Profile Photo"
               >
@@ -313,10 +311,13 @@ export function ProfileClient() {
 
             {/* User Name & Email */}
             <div>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-stone-900">
+              <span className="block text-[11px] font-bold uppercase tracking-widest text-[#A9C2B1] mb-1">
+                Welcome back
+              </span>
+              <h2 className="font-serif text-3xl sm:text-4xl leading-tight">
                 {profile.name}
               </h2>
-              <p className="text-sm text-stone-500 mt-0.5 font-medium">
+              <p className="text-sm text-[#A9C2B1] mt-1">
                 {profile.email}
               </p>
             </div>
@@ -325,181 +326,168 @@ export function ProfileClient() {
           {/* Edit Profile Action Button */}
           <button
             onClick={handleOpenEditProfile}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#EAF3E7] hover:bg-[#D8E9D4] text-[#1E4D38] font-bold text-xs sm:text-sm border border-[#D5E5D1] transition-colors cursor-pointer shrink-0"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-[#FAF7F2]/20 bg-[#FAF7F2]/[0.06] text-[#FAF7F2] font-semibold text-xs sm:text-sm transition-colors hover:bg-[#FAF7F2]/[0.12] hover:border-[#FAF7F2]/35 cursor-pointer shrink-0"
           >
             <Edit3 className="w-4 h-4" />
             <span>Edit Profile</span>
           </button>
-        </div>
+        </SpotlightCard>
 
-        {/* Two-Column Grid: Left (Personal Information) + Right (Address & Past Orders) */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
-          {/* LEFT COLUMN: Personal Information Card */}
-          <div className="bg-white rounded-3xl border border-stone-200/80 p-6 sm:p-8 shadow-2xs space-y-6">
-            <div>
-              <h3 className="text-lg sm:text-xl font-bold text-stone-900">
-                Personal Information
-              </h3>
-              <p className="text-xs text-stone-500 mt-0.5">
-                Your basic account details.
-              </p>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 items-start">
+          {/* Personal information */}
+          <section className="rounded-[2rem] border border-stone-200/70 bg-[#F3EEE5] p-6 sm:p-8">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h3 className="font-serif text-2xl text-stone-900">Personal information</h3>
+                <p className="text-sm text-stone-500 mt-1">Your basic account details.</p>
+              </div>
+              <button
+                onClick={handleOpenEditProfile}
+                className="shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold text-[#1E4D38] transition-colors hover:bg-[#FAF7F2] cursor-pointer"
+              >
+                Edit
+              </button>
             </div>
 
-            <div className="space-y-4">
-              {/* Full Name Item */}
-              <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#FAF5EE]/70 border border-stone-200/60">
-                <div className="w-10 h-10 rounded-full bg-[#E5EFE2] text-[#1E4D38] flex items-center justify-center shrink-0">
-                  <User className="w-5 h-5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <span className="block text-xs text-stone-400 font-medium">
-                    Full Name
-                  </span>
-                  <span className="text-sm sm:text-base font-bold text-stone-800 truncate block mt-0.5">
-                    {profile.name}
-                  </span>
-                </div>
-              </div>
+            <ul className="mt-6 space-y-3">
+              {[
+                { Icon: User, label: "Full name", value: profile.name },
+                { Icon: Mail, label: "Email", value: profile.email },
+                { Icon: Phone, label: "Phone", value: profile.phoneNumber },
+              ].map(({ Icon, label, value }) => {
+                const missing = !value || value === "Not provided";
+                return (
+                  <li key={label} className="flex items-center gap-4 rounded-2xl bg-[#FAF7F2] p-4">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#E3EDE3] text-[#1E4D38]">
+                      <Icon className="h-[18px] w-[18px]" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <span className="block text-[11px] font-bold uppercase tracking-widest text-stone-400">{label}</span>
+                      {missing ? (
+                        <button
+                          onClick={handleOpenEditProfile}
+                          className="mt-0.5 text-sm font-medium text-stone-400 transition-colors hover:text-[#1E4D38] cursor-pointer"
+                        >
+                          Not added yet · <span className="underline underline-offset-2">add</span>
+                        </button>
+                      ) : (
+                        <span className="mt-0.5 block truncate text-sm sm:text-base font-semibold text-stone-800">{value}</span>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
 
-              {/* Email Address Item */}
-              <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#FAF5EE]/70 border border-stone-200/60">
-                <div className="w-10 h-10 rounded-full bg-[#E5EFE2] text-[#1E4D38] flex items-center justify-center shrink-0">
-                  <Mail className="w-5 h-5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <span className="block text-xs text-stone-400 font-medium">
-                    Email Address
-                  </span>
-                  <span className="text-sm sm:text-base font-bold text-stone-800 truncate block mt-0.5">
-                    {profile.email}
-                  </span>
-                </div>
-              </div>
-
-              {/* Phone Number Item */}
-              <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#FAF5EE]/70 border border-stone-200/60">
-                <div className="w-10 h-10 rounded-full bg-[#E5EFE2] text-[#1E4D38] flex items-center justify-center shrink-0">
-                  <Phone className="w-5 h-5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <span className="block text-xs text-stone-400 font-medium">
-                    Phone Number
-                  </span>
-                  <span className="text-sm sm:text-base font-bold text-stone-800 truncate block mt-0.5">
-                    {profile.phoneNumber}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* RIGHT COLUMN: Address and Past Orders */}
-          <div className="space-y-8">
-            {/* Address Section Card */}
-            <div className="bg-white rounded-3xl border border-stone-200/80 p-6 sm:p-8 shadow-2xs space-y-6">
-              <div className="flex items-center justify-between">
+          <div className="space-y-6 lg:space-y-8">
+            {/* Address */}
+            <section className="rounded-[2rem] border border-stone-200/70 bg-[#F3EEE5] p-6 sm:p-8">
+              <div className="flex items-start justify-between gap-4">
                 <div>
-                  <h3 className="text-lg sm:text-xl font-bold text-stone-900">
-                    Address
-                  </h3>
-                  <p className="text-xs text-stone-500 mt-0.5">
-                    Your default delivery address.
-                  </p>
+                  <h3 className="font-serif text-2xl text-stone-900">Delivery address</h3>
+                  <p className="text-sm text-stone-500 mt-1">Where we bring your groceries.</p>
                 </div>
-                <button
-                  onClick={handleOpenAddAddress}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#EAF3E7] hover:bg-[#D8E9D4] text-[#1E4D38] font-bold text-xs border border-[#D5E5D1] transition cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Address</span>
-                </button>
+                {hasAddress && (
+                  <button
+                    onClick={handleOpenAddAddress}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-stone-300 px-3.5 py-1.5 text-xs font-semibold text-stone-700 transition-colors hover:border-[#1E4D38] hover:text-[#1E4D38] cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    New
+                  </button>
+                )}
               </div>
 
-              {/* Default Address Sage Box matching screenshot */}
-              <div className="bg-[#EAF3E7] border border-[#D5E5D1] rounded-2xl p-5 flex items-start justify-between gap-4">
-                <div className="flex items-start gap-4">
-                  <div className="w-10 h-10 rounded-xl bg-white/80 text-[#1E4D38] flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
-                    <Home className="w-5 h-5" />
-                  </div>
-                  <div className="text-xs sm:text-sm space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-stone-900">
-                        {profile.address.title} {profile.address.isDefault && "(Default)"}
-                      </span>
+              {hasAddress ? (
+                <div className="mt-6 flex items-start gap-4 rounded-2xl bg-[#FAF7F2] p-4 sm:p-5">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#E3EDE3] text-[#1E4D38]">
+                    <Home className="h-[18px] w-[18px]" />
+                  </span>
+                  <div className="min-w-0 flex-1 text-sm">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-stone-900">{profile.address.title}</span>
                       {profile.address.isDefault && (
-                        <span className="px-2 py-0.5 rounded-full bg-[#D5E5D1] text-[#1E4D38] text-[10px] font-bold">
+                        <span className="rounded-full bg-[#E3EDE3] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#1E4D38]">
                           Default
                         </span>
                       )}
                     </div>
-                    <p className="text-stone-700">{profile.address.addressLine}</p>
-                    {profile.address.landmark && (
-                      <p className="text-stone-600">{profile.address.landmark}</p>
+                    <p className="mt-1 text-stone-700">{profile.address.addressLine}</p>
+                    {profile.address.landmark && <p className="text-stone-500">{profile.address.landmark}</p>}
+                    {(profile.address.city || profile.address.state || profile.address.pincode) && (
+                      <p className="text-stone-500">
+                        {[profile.address.city, profile.address.state].filter(Boolean).join(", ")}
+                        {profile.address.pincode && ` – ${profile.address.pincode}`}
+                      </p>
                     )}
-                    <p className="text-stone-600">
-                      {profile.address.city}, {profile.address.state} -{" "}
-                      {profile.address.pincode}
-                    </p>
                   </div>
+                  <button
+                    onClick={handleOpenEditAddress}
+                    className="shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold text-[#1E4D38] transition-colors hover:bg-[#F3EEE5] cursor-pointer"
+                  >
+                    Edit
+                  </button>
                 </div>
+              ) : (
+                <div className="mt-6 flex flex-col items-center rounded-2xl border border-dashed border-stone-300 bg-[#FAF7F2]/60 px-6 py-8 text-center">
+                  <span className="grid h-11 w-11 place-items-center rounded-full bg-[#E3EDE3] text-[#1E4D38]">
+                    <Home className="h-5 w-5" />
+                  </span>
+                  <p className="mt-3 text-sm font-semibold text-stone-800">No address saved yet</p>
+                  <p className="mt-1 text-xs text-stone-500">Add one now and checkout gets quicker.</p>
+                  <button
+                    onClick={handleOpenAddAddress}
+                    className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#1E4D38] px-5 py-2.5 text-xs sm:text-sm font-semibold text-white transition-colors hover:bg-[#163C2B] cursor-pointer"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Add address
+                  </button>
+                </div>
+              )}
+            </section>
 
-                <button
-                  onClick={handleOpenEditAddress}
-                  className="text-xs font-bold text-[#1E4D38] hover:underline cursor-pointer shrink-0 pt-0.5"
-                >
-                  Edit
-                </button>
+            {/* Orders */}
+            <section className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-[2rem] border border-stone-200/70 bg-[#F3EEE5] p-6 sm:p-8">
+              <div className="flex items-center gap-4">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#FAF7F2] text-[#1E4D38]">
+                  <ShoppingBag className="h-5 w-5" />
+                </span>
+                <div>
+                  <h3 className="font-serif text-2xl text-stone-900">Your orders</h3>
+                  <p className="text-sm text-stone-500 mt-0.5">Track deliveries and reorder favourites.</p>
+                </div>
               </div>
-            </div>
-
-            {/* Past Orders Card matching reference */}
-            <div className="bg-white rounded-3xl border border-stone-200/80 p-6 sm:p-8 shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div>
-                <h3 className="text-lg sm:text-xl font-bold text-stone-900">
-                  Past Orders
-                </h3>
-                <p className="text-xs text-stone-500 mt-0.5">
-                  View and track your previous orders.
-                </p>
-              </div>
-
-              {/* View Order History Button navigating to /orders */}
               <Link
                 href="/orders"
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border-2 border-[#1E4D38] text-[#1E4D38] hover:bg-[#1E4D38] hover:text-white font-bold text-xs sm:text-sm transition-all duration-200 cursor-pointer shadow-2xs shrink-0 w-full sm:w-auto"
+                className="group inline-flex w-full sm:w-auto shrink-0 items-center justify-center gap-2 rounded-full bg-[#1E4D38] px-5 py-3 text-sm font-semibold text-white shadow-[0_14px_30px_-12px_rgba(30,77,56,0.7)] transition-colors hover:bg-[#163C2B]"
               >
-                <ShoppingBag className="w-4 h-4" />
-                <span>View Order History</span>
-                <ArrowRight className="w-4 h-4" />
+                Order history
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </Link>
-            </div>
+            </section>
           </div>
         </div>
       </main>
 
-      {/* Floating Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-[#1E4D38] text-white px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 text-xs sm:text-sm font-semibold border border-emerald-600 animate-in fade-in slide-in-from-bottom-2 duration-200">
-          <Check className="w-4 h-4 text-emerald-300" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
+      <CinematicFooter />
 
       {/* Edit Profile Modal */}
       {isEditProfileOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-stone-900/40 backdrop-blur-xs"
+            className="fixed inset-0 bg-stone-900/30 backdrop-blur-xs"
             onClick={() => setIsEditProfileOpen(false)}
           />
-          <div className="relative bg-white rounded-3xl p-6 sm:p-7 max-w-md w-full shadow-2xl z-10 space-y-5 animate-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between pb-3 border-b border-stone-100">
-              <h3 className="text-lg font-bold text-stone-900">
-                Edit Personal Information
+          <div className="relative bg-[#FAF7F2] border border-stone-200/70 rounded-[2rem] p-6 sm:p-8 max-w-md w-full shadow-2xl z-10 space-y-5 animate-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between">
+              <h3 className="font-serif text-2xl text-stone-900">
+                Edit your details
               </h3>
               <button
                 onClick={() => setIsEditProfileOpen(false)}
-                className="p-1 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition"
+                aria-label="Close"
+                className="p-1.5 rounded-full text-stone-400 hover:text-stone-700 hover:bg-[#F3EEE5] transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -507,7 +495,7 @@ export function ProfileClient() {
 
             <form onSubmit={handleSaveProfile} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-widest text-stone-500 mb-1.5">
                   Full Name
                 </label>
                 <input
@@ -517,12 +505,12 @@ export function ProfileClient() {
                   onChange={(e) =>
                     setProfileForm({ ...profileForm, name: e.target.value })
                   }
-                  className="w-full px-3.5 py-2 text-xs sm:text-sm bg-[#FCFAF7] border border-stone-200 rounded-xl text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#1E4D38]/20 focus:border-[#1E4D38]"
+                  className="w-full px-4 py-2.5 text-sm bg-white border border-stone-200 rounded-xl text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D38]/15 focus:border-[#1E4D38]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-widest text-stone-500 mb-1.5">
                   Email Address
                 </label>
                 <input
@@ -532,12 +520,12 @@ export function ProfileClient() {
                   onChange={(e) =>
                     setProfileForm({ ...profileForm, email: e.target.value })
                   }
-                  className="w-full px-3.5 py-2 text-xs sm:text-sm bg-[#FCFAF7] border border-stone-200 rounded-xl text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#1E4D38]/20 focus:border-[#1E4D38]"
+                  className="w-full px-4 py-2.5 text-sm bg-white border border-stone-200 rounded-xl text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D38]/15 focus:border-[#1E4D38]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-widest text-stone-500 mb-1.5">
                   Phone Number
                 </label>
                 <input
@@ -550,7 +538,7 @@ export function ProfileClient() {
                       phoneNumber: e.target.value,
                     })
                   }
-                  className="w-full px-3.5 py-2 text-xs sm:text-sm bg-[#FCFAF7] border border-stone-200 rounded-xl text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#1E4D38]/20 focus:border-[#1E4D38]"
+                  className="w-full px-4 py-2.5 text-sm bg-white border border-stone-200 rounded-xl text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D38]/15 focus:border-[#1E4D38]"
                 />
               </div>
 
@@ -558,14 +546,14 @@ export function ProfileClient() {
                 <button
                   type="button"
                   onClick={() => setIsEditProfileOpen(false)}
-                  className="flex-1 py-2.5 rounded-xl border border-stone-200 text-xs sm:text-sm font-semibold text-stone-700 hover:bg-stone-50 transition"
+                  className="flex-1 py-2.5 rounded-full border border-stone-300 text-sm font-semibold text-stone-700 hover:border-stone-400 transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="flex-1 py-2.5 rounded-xl bg-[#1E4D38] hover:bg-[#163C2B] disabled:opacity-60 text-white font-bold text-xs sm:text-sm shadow-xs transition flex items-center justify-center gap-2"
+                  className="flex-1 py-2.5 rounded-full bg-[#1E4D38] hover:bg-[#163C2B] disabled:opacity-60 text-white font-semibold text-sm transition flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
                   <span>Save Changes</span>
@@ -580,17 +568,18 @@ export function ProfileClient() {
       {isAddressModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-stone-900/40 backdrop-blur-xs"
+            className="fixed inset-0 bg-stone-900/30 backdrop-blur-xs"
             onClick={() => setIsAddressModalOpen(false)}
           />
-          <div className="relative bg-white rounded-3xl p-6 sm:p-7 max-w-lg w-full shadow-2xl z-10 space-y-5 max-h-[90vh] overflow-y-auto animate-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between pb-3 border-b border-stone-100">
-              <h3 className="text-lg font-bold text-stone-900">
-                {isEditingAddress ? "Edit Delivery Address" : "Add New Delivery Address"}
+          <div className="relative bg-[#FAF7F2] border border-stone-200/70 rounded-[2rem] p-6 sm:p-8 max-w-lg w-full shadow-2xl z-10 space-y-5 max-h-[90vh] overflow-y-auto animate-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between">
+              <h3 className="font-serif text-2xl text-stone-900">
+                {isEditingAddress ? "Edit address" : "Add an address"}
               </h3>
               <button
                 onClick={() => setIsAddressModalOpen(false)}
-                className="p-1 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition"
+                aria-label="Close"
+                className="p-1.5 rounded-full text-stone-400 hover:text-stone-700 hover:bg-[#F3EEE5] transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -598,7 +587,7 @@ export function ProfileClient() {
 
             <form onSubmit={handleSaveAddress} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-widest text-stone-500 mb-1.5">
                   Address Label
                 </label>
                 <input
@@ -609,12 +598,12 @@ export function ProfileClient() {
                   onChange={(e) =>
                     setAddressForm({ ...addressForm, title: e.target.value })
                   }
-                  className="w-full px-3.5 py-2 text-xs sm:text-sm bg-[#FCFAF7] border border-stone-200 rounded-xl text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#1E4D38]/20 focus:border-[#1E4D38]"
+                  className="w-full px-4 py-2.5 text-sm bg-white border border-stone-200 rounded-xl text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D38]/15 focus:border-[#1E4D38]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-widest text-stone-500 mb-1.5">
                   Street / Block / Room
                 </label>
                 <input
@@ -628,12 +617,12 @@ export function ProfileClient() {
                       addressLine: e.target.value,
                     })
                   }
-                  className="w-full px-3.5 py-2 text-xs sm:text-sm bg-[#FCFAF7] border border-stone-200 rounded-xl text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#1E4D38]/20 focus:border-[#1E4D38]"
+                  className="w-full px-4 py-2.5 text-sm bg-white border border-stone-200 rounded-xl text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D38]/15 focus:border-[#1E4D38]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-widest text-stone-500 mb-1.5">
                   Area / Campus / Landmark
                 </label>
                 <input
@@ -646,13 +635,13 @@ export function ProfileClient() {
                       landmark: e.target.value,
                     })
                   }
-                  className="w-full px-3.5 py-2 text-xs sm:text-sm bg-[#FCFAF7] border border-stone-200 rounded-xl text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#1E4D38]/20 focus:border-[#1E4D38]"
+                  className="w-full px-4 py-2.5 text-sm bg-white border border-stone-200 rounded-xl text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D38]/15 focus:border-[#1E4D38]"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-stone-700 mb-1">
+                  <label className="block text-[11px] font-bold uppercase tracking-widest text-stone-500 mb-1.5">
                     City
                   </label>
                   <input
@@ -663,12 +652,12 @@ export function ProfileClient() {
                     onChange={(e) =>
                       setAddressForm({ ...addressForm, city: e.target.value })
                     }
-                    className="w-full px-3.5 py-2 text-xs sm:text-sm bg-[#FCFAF7] border border-stone-200 rounded-xl text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#1E4D38]/20 focus:border-[#1E4D38]"
+                    className="w-full px-4 py-2.5 text-sm bg-white border border-stone-200 rounded-xl text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D38]/15 focus:border-[#1E4D38]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-stone-700 mb-1">
+                  <label className="block text-[11px] font-bold uppercase tracking-widest text-stone-500 mb-1.5">
                     State
                   </label>
                   <input
@@ -679,12 +668,12 @@ export function ProfileClient() {
                     onChange={(e) =>
                       setAddressForm({ ...addressForm, state: e.target.value })
                     }
-                    className="w-full px-3.5 py-2 text-xs sm:text-sm bg-[#FCFAF7] border border-stone-200 rounded-xl text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#1E4D38]/20 focus:border-[#1E4D38]"
+                    className="w-full px-4 py-2.5 text-sm bg-white border border-stone-200 rounded-xl text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D38]/15 focus:border-[#1E4D38]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-stone-700 mb-1">
+                  <label className="block text-[11px] font-bold uppercase tracking-widest text-stone-500 mb-1.5">
                     PIN Code
                   </label>
                   <input
@@ -698,7 +687,7 @@ export function ProfileClient() {
                         pincode: e.target.value,
                       })
                     }
-                    className="w-full px-3.5 py-2 text-xs sm:text-sm bg-[#FCFAF7] border border-stone-200 rounded-xl text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#1E4D38]/20 focus:border-[#1E4D38]"
+                    className="w-full px-4 py-2.5 text-sm bg-white border border-stone-200 rounded-xl text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#1E4D38]/15 focus:border-[#1E4D38]"
                   />
                 </div>
               </div>
@@ -728,14 +717,14 @@ export function ProfileClient() {
                 <button
                   type="button"
                   onClick={() => setIsAddressModalOpen(false)}
-                  className="flex-1 py-2.5 rounded-xl border border-stone-200 text-xs sm:text-sm font-semibold text-stone-700 hover:bg-stone-50 transition"
+                  className="flex-1 py-2.5 rounded-full border border-stone-300 text-sm font-semibold text-stone-700 hover:border-stone-400 transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="flex-1 py-2.5 rounded-xl bg-[#1E4D38] hover:bg-[#163C2B] disabled:opacity-60 text-white font-bold text-xs sm:text-sm shadow-xs transition flex items-center justify-center gap-2"
+                  className="flex-1 py-2.5 rounded-full bg-[#1E4D38] hover:bg-[#163C2B] disabled:opacity-60 text-white font-semibold text-sm transition flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
                   <span>Save Address</span>

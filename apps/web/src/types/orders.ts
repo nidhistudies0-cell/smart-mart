@@ -21,6 +21,7 @@ export interface OrderItem {
   quantity: number;
   unitPrice: string;
   productName: string | null;
+  imageUrl?: string | null;
 }
 
 export interface OrderPayment {

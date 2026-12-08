@@ -5,15 +5,17 @@ import { badRequest, notFound, forbidden } from "../../utils/httpError.js";
 
 const router = Router();
 
-// GET /api/orders?status=&customerId=
-// Authenticated customers see only their own orders; admins can view all or filter by customerId
+// GET /api/orders?status=&customerId=&mine=true
+// Customers see only their own orders. Admins see all orders (or one customer's
+// via customerId) — unless mine=true, which the storefront's "My orders" page
+// sends so an admin shopping on the store sees only their own purchases there.
 router.get("/", requireAuth, async (req, res, next) => {
   try {
-    const { status, customerId } = req.query as Record<string, string>;
+    const { status, customerId, mine } = req.query as Record<string, string>;
     const conditions: any[] = [];
     const authCtx = req.auth!;
 
-    if (authCtx.role === "admin") {
+    if (authCtx.role === "admin" && mine !== "true") {
       // Admins can see all orders or filter by customerId
       if (customerId) conditions.push(eq(orders.customerId, Number(customerId)));
     } else {

@@ -216,3 +216,28 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .notice-enter, .notice-leave, .cart-bump, .wish-leave { animation-duration: 0.01ms; }
 }
+
+/* price slider in the dark green product filters: sage fill up to the thumb */
+.filter-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(to right, #8FD3A8 var(--fill, 100%), rgba(255, 255, 255, 0.14) var(--fill, 100%));
+}
+.filter-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #FAF7F2;
+  border: 3px solid #8FD3A8;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+.filter-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #FAF7F2;
+  border: 3px solid #8FD3A8;
+}

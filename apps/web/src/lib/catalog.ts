@@ -40,32 +40,65 @@ interface CatalogState {
   error: string | null;
 }
 
+type CatalogData = { products: Product[]; categories: Category[] };
+
 /**
- * Loads the live catalog (products + categories) from the database.
+ * One copy of the catalog per tab, shared by every page. The first page that
+ * needs it downloads it; later pages render from this copy at once and refresh
+ * it quietly in the background, so stock and prices stay current.
+ * Keyed by `activeOnly` (storefront vs admin view).
+ */
+const cache = new Map<boolean, CatalogData>();
+const inflight = new Map<boolean, Promise<CatalogData>>();
+
+function loadCatalog(activeOnly: boolean): Promise<CatalogData> {
+  const pending = inflight.get(activeOnly);
+  if (pending) return pending; // pages mounting together share one request
+
+  const request = Promise.all([fetchProducts(activeOnly ? { isActive: "true" } : {}), fetchCategories()])
+    .then(([products, cats]) => {
+      const data = { products, categories: cats.map((c) => mapCategory(c, products)) };
+      cache.set(activeOnly, data);
+      return data;
+    })
+    .finally(() => inflight.delete(activeOnly));
+  inflight.set(activeOnly, request);
+  return request;
+}
+
+/** Download the storefront catalog ahead of time (e.g. on hover), so the next page has it ready. */
+export function prefetchCatalog(activeOnly = true) {
+  if (!cache.has(activeOnly)) loadCatalog(activeOnly).catch(() => undefined);
+}
+
+/** Drop the saved copy, e.g. after an admin edits products; the next page downloads it fresh. */
+export function invalidateCatalog() {
+  cache.clear();
+}
+
+/**
+ * The live catalog (products + categories) from the database.
  * `activeOnly` hides products marked inactive (storefront); admins pass false.
+ * Served from the shared copy when there is one, then refreshed in the background.
  */
 export function useCatalog({ activeOnly = true }: { activeOnly?: boolean } = {}): CatalogState {
-  const [state, setState] = useState<CatalogState>({
-    products: [],
-    categories: [],
-    loading: true,
-    error: null,
+  const [state, setState] = useState<CatalogState>(() => {
+    const cached = cache.get(activeOnly);
+    return cached
+      ? { ...cached, loading: false, error: null }
+      : { products: [], categories: [], loading: true, error: null };
   });
 
   useEffect(() => {
     let active = true;
-    Promise.all([fetchProducts(activeOnly ? { isActive: "true" } : {}), fetchCategories()])
-      .then(([products, cats]) => {
-        if (!active) return;
-        setState({
-          products,
-          categories: cats.map((c) => mapCategory(c, products)),
-          loading: false,
-          error: null,
-        });
+    loadCatalog(activeOnly)
+      .then((data) => {
+        if (active) setState({ ...data, loading: false, error: null });
       })
       .catch((err: unknown) => {
         if (!active) return;
+        // a failed background refresh keeps showing the saved copy
+        if (cache.has(activeOnly)) return;
         setState({
           products: [],
           categories: [],
