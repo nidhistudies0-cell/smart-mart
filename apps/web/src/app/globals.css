@@ -175,3 +175,44 @@ body {
   }
 }
 
+
+/* =========================================================
+   NOTICES — cart / wishlist popups (components/store/Toast.tsx)
+   ========================================================= */
+@keyframes notice-in {
+  0% { opacity: 0; transform: translateX(28px) scale(0.94); }
+  60% { opacity: 1; transform: translateX(-4px) scale(1.01); }
+  100% { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes notice-out {
+  to { opacity: 0; transform: translateX(32px) scale(0.96); filter: blur(2px); }
+}
+@keyframes notice-timer {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+.notice-enter { animation: notice-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.notice-leave { animation: notice-out 0.28s ease-in forwards; }
+.notice-timer { animation-name: notice-timer; animation-timing-function: linear; animation-fill-mode: forwards; }
+.notice-card:hover .notice-timer,
+.notice-card:focus-within .notice-timer { animation-play-state: paused; }
+
+/* navbar bag bounces when something lands in the cart */
+@keyframes cart-bump {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.3) rotate(-8deg); }
+  55% { transform: scale(0.92) rotate(4deg); }
+  80% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+.cart-bump { display: inline-flex; animation: cart-bump 0.6s cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+/* wishlist: a removed card shrinks away before the others slide over */
+@keyframes wish-leave {
+  to { opacity: 0; transform: scale(0.88); filter: blur(4px); }
+}
+.wish-leave { animation: wish-leave 0.35s ease-in forwards; pointer-events: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .notice-enter, .notice-leave, .cart-bump, .wish-leave { animation-duration: 0.01ms; }
+}

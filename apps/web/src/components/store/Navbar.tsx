@@ -9,6 +9,7 @@ import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { fetchProducts } from "@/lib/catalog";
 import { Product } from "@/types/store";
+import { CART_BUMP_EVENT } from "@/lib/notice";
 
 interface NavbarProps {
   cartCount?: number;
@@ -27,6 +28,14 @@ export function Navbar({
   const { totalCount } = useCart();
   const { wishlistCount } = useWishlist();
   const effectiveCartCount = cartCount !== undefined ? cartCount : totalCount;
+
+  // the bag bounces whenever something lands in the cart
+  const [cartBump, setCartBump] = useState(0);
+  useEffect(() => {
+    const onBump = () => setCartBump((n) => n + 1);
+    window.addEventListener(CART_BUMP_EVENT, onBump);
+    return () => window.removeEventListener(CART_BUMP_EVENT, onBump);
+  }, []);
   const pathname = usePathname();
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -112,6 +121,7 @@ export function Navbar({
   const isTransparent = isHome && !scrolled;
 
   return (
+    <>
     <header
       suppressHydrationWarning
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
@@ -338,9 +348,11 @@ export function Navbar({
                     : "text-stone-700 hover:bg-stone-100 hover:text-stone-900"
                 }`}
               >
-                <ShoppingBag className="w-5 h-5 stroke-[1.8]" />
+                <span key={cartBump} className={cartBump ? "cart-bump" : "inline-flex"}>
+                  <ShoppingBag className="w-5 h-5 stroke-[1.8]" />
+                </span>
                 {effectiveCartCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 bg-[#D2E878] text-[#1B382B] text-[10px] font-extrabold w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
+                  <span key={`count-${cartBump}`} className="absolute -top-0.5 -right-0.5 bg-[#D2E878] cart-bump text-[#1B382B] text-[10px] font-extrabold w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
                     {effectiveCartCount}
                   </span>
                 )}
@@ -500,5 +512,8 @@ export function Navbar({
         )}
       </div>
     </header>
+    {/* the header is fixed, so hold its height in the page flow; the home hero sits under it on purpose */}
+    {!isHome && <div aria-hidden="true" className="h-20 shrink-0" />}
+    </>
   );
 }
