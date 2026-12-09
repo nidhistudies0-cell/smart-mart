@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
-import { Trash2, Plus, Minus, ShoppingBag, ArrowLeft, ArrowRight, Truck, Leaf, ShieldCheck, RotateCcw } from "lucide-react";
+import { Trash2, Plus, Minus, ShoppingBag, ArrowLeft, ArrowRight, Truck, Leaf, ShieldCheck, Clock } from "lucide-react";
 import { Navbar } from "@/components/store/Navbar";
 import { CinematicFooter } from "@/components/ui/motion-footer";
 import SplitText from "@/components/ui/SplitText";
@@ -309,8 +309,8 @@ export default function CartPage() {
                       Secure payment
                     </li>
                     <li className="flex flex-col items-center gap-1.5">
-                      <RotateCcw className="h-4 w-4 text-[#1E4D38]" />
-                      Easy returns
+                      <Clock className="h-4 w-4 text-[#1E4D38]" />
+                      1-day delivery
                     </li>
                   </ul>
                 </div>

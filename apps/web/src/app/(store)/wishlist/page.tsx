@@ -129,6 +129,20 @@ export default function WishlistPage() {
     return () => ctx.revert();
   }, [hasCards, activeFilter]);
 
+  // Switching category can shrink the grid a lot; if the user is scrolled down
+  // they'd land on the footer. Bring the first row back under the sticky toolbar.
+  const filterMounted = useRef(false);
+  useEffect(() => {
+    if (!filterMounted.current) {
+      filterMounted.current = true;
+      return;
+    }
+    const grid = gridRef.current;
+    if (grid && grid.getBoundingClientRect().top < 160) {
+      grid.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [activeFilter]);
+
   useEffect(() => {
     if (!sessionLoading && !session?.user) router.push("/login");
   }, [session, sessionLoading, router]);
@@ -242,9 +256,10 @@ export default function WishlistPage() {
               <div
                 ref={gridRef}
                 className={
-                  compact
+                  "scroll-mt-40 " +
+                  (compact
                     ? `lg:col-span-7 grid gap-4 sm:gap-6 grid-cols-2 ${wishlistCount >= 3 ? "sm:grid-cols-3" : ""}`
-                    : "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-6"
+                    : "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-6")
                 }
               >
                 {shown.map(({ product, leaving: isLeaving }) => (

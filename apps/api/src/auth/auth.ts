@@ -23,6 +23,15 @@ export const auth = betterAuth({
     enabled: true,
   },
 
+  // Google verifies the email it returns, so a Google sign-in may attach to an
+  // existing email/password account with the same address.
+  account: {
+    accountLinking: {
+      enabled: true,
+      trustedProviders: ["google"],
+    },
+  },
+
   socialProviders: {
     google: {
       clientId: env.GOOGLE_CLIENT_ID,
