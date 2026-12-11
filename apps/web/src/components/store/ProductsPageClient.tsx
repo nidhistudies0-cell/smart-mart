@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Navbar } from "@/components/store/Navbar";
 import { CinematicFooter } from "@/components/ui/motion-footer";
@@ -51,6 +51,21 @@ export function ProductsPageClient() {
   useEffect(() => {
     if (searchParam) setSearchQuery(searchParam);
   }, [searchParam]);
+
+  // Filtering can shrink the page a lot; if the user is scrolled down they'd
+  // land on the footer. Bring the top of the results back into view instead.
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const filtersMounted = useRef(false);
+  useEffect(() => {
+    if (!filtersMounted.current) {
+      filtersMounted.current = true;
+      return;
+    }
+    const el = resultsRef.current;
+    if (el && el.getBoundingClientRect().top < 0) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [selectedCategory, searchQuery, maxPriceFilter, availability, sortBy]);
 
   // Handle Category selection
   const handleSelectCategory = (cat: string) => {
@@ -177,7 +192,7 @@ export function ProductsPageClient() {
         />
 
         {/* Two-Column Layout: Filters on Left (260px) + Product Grid on Right */}
-        <div className="grid grid-cols-1 lg:grid-cols-[272px_minmax(0,1fr)] gap-8 xl:gap-10 items-start">
+        <div ref={resultsRef} className="grid grid-cols-1 lg:grid-cols-[272px_minmax(0,1fr)] gap-8 xl:gap-10 items-start scroll-mt-28">
           
           {/* Desktop Left Filter Panel (Cols 3 / 12) */}
           <div className="hidden lg:block sticky top-28 max-h-[calc(100vh-8rem)] overflow-y-auto no-scrollbar rounded-[2rem]">
