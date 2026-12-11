@@ -53,7 +53,7 @@ export default function AdminManagementPage() {
     setLoading(true);
     try {
       const [prods, cats, sups] = await Promise.all([
-        fetchApi<any[]>("/api/products").catch(() => []),
+        fetchApi<any[]>("/api/products/admin").catch(() => []),
         fetchApi<any[]>("/api/categories").catch(() => []),
         fetchApi<any[]>("/api/suppliers").catch(() => []),
       ]);

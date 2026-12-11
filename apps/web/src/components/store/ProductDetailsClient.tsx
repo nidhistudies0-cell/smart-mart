@@ -36,7 +36,7 @@ interface ProductDetailsClientProps {
 export function ProductDetailsClient({ product: initialProduct }: ProductDetailsClientProps) {
   const router = useRouter();
   const { data: session } = authClient.useSession();
-  const { addToCart } = useCart();
+  const { addToCart, items } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
   const isFavorite = isInWishlist(initialProduct.productId);
   const product = initialProduct;
@@ -71,6 +71,9 @@ export function ProductDetailsClient({ product: initialProduct }: ProductDetails
 
   const isInStock = (product.currentStock ?? 0) > 0;
   const maxStock = product.currentStock ?? 0;
+  const inCartQty =
+    items.find((item) => item.product.productId === product.productId)?.quantity ?? 0;
+  const remainingStock = Math.max(0, maxStock - inCartQty);
 
   // Quantity controls
   const handleDecrement = () => {
@@ -78,7 +81,8 @@ export function ProductDetailsClient({ product: initialProduct }: ProductDetails
   };
 
   const handleIncrement = () => {
-    setQuantity((prev) => Math.min(maxStock, prev + 1));
+    if (quantity >= remainingStock) return;
+    setQuantity((prev) => Math.min(remainingStock, prev + 1));
   };
 
   const handleAddToCart = () => {
@@ -86,10 +90,12 @@ export function ProductDetailsClient({ product: initialProduct }: ProductDetails
       router.push("/login");
       return;
     }
-    if (!isInStock) return;
-    const res = addToCart(product, quantity);
+    if (!isInStock || remainingStock <= 0) return;
+    const clampedQty = Math.min(quantity, remainingStock);
+    const res = addToCart(product, clampedQty);
     if (res.success) {
       setIsAdded(true);
+      setQuantity(1);
       setTimeout(() => setIsAdded(false), 2000);
     }
   };
@@ -158,7 +164,7 @@ export function ProductDetailsClient({ product: initialProduct }: ProductDetails
                       setImgError(false);
                     }}
                     aria-label={`View product image ${idx + 1}`}
-                    className={`relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden bg-white p-1 cursor-pointer transition-all duration-200 shrink-0 ${
+                    className={`relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden bg-white cursor-pointer transition-all duration-200 shrink-0 ${
                       isSelected
                         ? "border-2 border-[#1E4D38] ring-2 ring-[#1E4D38]/15 shadow-xs scale-102"
                         : "border border-stone-200/90 hover:border-stone-400 opacity-80 hover:opacity-100"
@@ -169,7 +175,7 @@ export function ProductDetailsClient({ product: initialProduct }: ProductDetails
                       alt={`${product.productName} thumbnail ${idx + 1}`}
                       fill
                       sizes="80px"
-                      className="object-contain p-1"
+                      className="object-cover"
                     />
                   </button>
                 );
@@ -177,7 +183,7 @@ export function ProductDetailsClient({ product: initialProduct }: ProductDetails
             </div>
 
             {/* Large Main Product Image */}
-            <div className="relative flex-1 w-full rounded-3xl overflow-hidden bg-white border border-stone-200/80 aspect-square flex items-center justify-center p-6 sm:p-8 shadow-2xs">
+            <div className="relative flex-1 w-full rounded-3xl overflow-hidden bg-stone-100 border border-stone-200/80 aspect-square flex items-center justify-center shadow-2xs">
               {/* Wishlist Heart Button Top-Right */}
               <button
                 onClick={() => {
@@ -209,7 +215,7 @@ export function ProductDetailsClient({ product: initialProduct }: ProductDetails
                   fill
                   priority
                   sizes="(max-width: 1024px) 100vw, 550px"
-                  className="object-contain p-4 transition-transform duration-500 hover:scale-104"
+                  className="object-cover transition-transform duration-500 hover:scale-105"
                   onError={() => setImgError(true)}
                 />
               ) : (
@@ -271,9 +277,7 @@ export function ProductDetailsClient({ product: initialProduct }: ProductDetails
                       isInStock ? "text-[#1E4D38]" : "text-rose-600"
                     }`}
                   >
-                    {isInStock
-                      ? `In Stock (${product.currentStock ?? 1} units available)`
-                      : "Out of Stock"}
+                    {isInStock ? "In Stock" : "Out of Stock"}
                   </span>
                 </div>
 
@@ -294,7 +298,7 @@ export function ProductDetailsClient({ product: initialProduct }: ProductDetails
                     </span>
                     <button
                       onClick={handleIncrement}
-                      disabled={quantity >= maxStock || !isInStock}
+                      disabled={quantity >= remainingStock || !isInStock}
                       aria-label="Increase quantity"
                       className="w-8 h-9 flex items-center justify-center text-stone-600 hover:text-stone-900 disabled:opacity-30 disabled:cursor-not-allowed font-bold text-base transition-colors cursor-pointer"
                     >
@@ -305,11 +309,11 @@ export function ProductDetailsClient({ product: initialProduct }: ProductDetails
                   {/* Add to Cart Button */}
                   <button
                     onClick={handleAddToCart}
-                    disabled={!isInStock}
-                    className={`px-8 py-3 rounded-xl font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 shadow-xs transition-all duration-200 cursor-pointer ${
+                    disabled={!isInStock || remainingStock <= 0}
+                    className={`px-8 py-3 rounded-xl font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 shadow-xs transition-all duration-200 cursor-pointer hover:-translate-y-0.5 hover:scale-[1.03] hover:shadow-md active:translate-y-0 active:scale-[0.98] disabled:hover:translate-y-0 disabled:hover:scale-100 disabled:hover:shadow-none ${
                       isAdded
                         ? "bg-[#163C2B] text-white shadow-xs"
-                        : "bg-[#256141] hover:bg-[#1E4D38] active:bg-[#153A28] text-white shadow-2xs hover:shadow-xs"
+                        : "bg-[#256141] hover:bg-[#1E4D38] active:bg-[#153A28] text-white shadow-2xs"
                     } disabled:bg-stone-200 disabled:text-stone-400 disabled:cursor-not-allowed`}
                   >
                     {isAdded ? (

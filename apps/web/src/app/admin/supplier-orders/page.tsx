@@ -21,7 +21,7 @@ export default function SupplierOrdersPage() {
       const [ordRes, supRes, prodRes] = await Promise.all([
         fetchApi<any[]>("/api/supplier-orders"),
         fetchApi<any[]>("/api/suppliers"),
-        fetchApi<any[]>("/api/products")
+        fetchApi<any[]>("/api/products/admin")
       ]);
       setOrders(ordRes);
       setSuppliers(supRes);
