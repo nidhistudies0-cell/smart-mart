@@ -21,6 +21,7 @@ import {
   Banknote,
 } from "lucide-react";
 import { Navbar } from "@/components/store/Navbar";
+import { CinematicFooter } from "@/components/ui/motion-footer";
 import { fetchApi, ApiError } from "@/lib/api";
 import { PLACEHOLDER_IMAGE } from "@/lib/product-mapper";
 import { formatINR } from "@/lib/format";
@@ -80,8 +81,11 @@ export default function OrderSuccessPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#FAF7F2] flex items-center justify-center text-stone-500 font-medium">
-        Loading confirmation...
+      <div className="min-h-screen flex flex-col bg-[#FAF7F2] text-stone-900">
+        <Navbar />
+        <main className="flex-1 flex items-center justify-center">
+          <div className="w-8 h-8 border-2 border-[#1E4D38] border-t-transparent rounded-full animate-spin" />
+        </main>
       </div>
     );
   }
@@ -92,10 +96,14 @@ export default function OrderSuccessPage() {
         <Navbar />
         <main className="flex-1 flex flex-col items-center justify-center text-center px-4 gap-4">
           <p className="text-stone-700 font-semibold">{error ?? "Order not found"}</p>
-          <Link href="/orders" className="text-sm font-bold text-[#1E4D38] underline">
+          <Link
+            href="/orders"
+            className="inline-flex items-center gap-2 rounded-full bg-[#1E4D38] px-6 py-2.5 text-sm font-semibold text-[#FAF7F2] hover:bg-[#163C2B] transition-colors"
+          >
             View your orders
           </Link>
         </main>
+        <CinematicFooter />
       </div>
     );
   }
@@ -134,251 +142,257 @@ export default function OrderSuccessPage() {
     <div className="min-h-screen flex flex-col bg-[#FAF7F2] text-stone-900 selection:bg-[#D3E2D3] selection:text-[#1A4731]">
       <Navbar />
 
-      <main className="flex-1 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 w-full">
-        {/* Breadcrumb Navigation */}
-        <nav
-          aria-label="Breadcrumb"
-          className="flex items-center gap-2 text-xs sm:text-sm text-stone-500 mb-6"
-        >
-          <Link href="/" className="hover:text-[#1E4D38] transition-colors">
-            Home
-          </Link>
-          <span>&gt;</span>
-          <span className="font-semibold text-stone-800">Order Confirmation</span>
-        </nav>
-
-        {/* Success Header Card */}
-        <div className="bg-white rounded-3xl border border-stone-200/80 p-6 sm:p-8 text-center shadow-2xs space-y-4">
-          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#EAF3E7] text-[#1E4D38] flex items-center justify-center mx-auto ring-8 ring-[#EAF3E7]/50 animate-in zoom-in duration-300">
-            <CheckCircle2 className="w-10 h-10 sm:w-12 sm:h-12" />
+      <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-8 pt-8 sm:pt-12 pb-20 sm:pb-28">
+        {/* Editorial Header — matching the landing & orders voice */}
+        <header className="text-center max-w-2xl mx-auto mb-8 sm:mb-10 space-y-4">
+          <div className="w-16 h-16 rounded-full bg-[#E3EDE3] text-[#1E4D38] flex items-center justify-center mx-auto ring-8 ring-[#E3EDE3]/50">
+            <CheckCircle2 className="w-8 h-8" />
           </div>
 
-          <div className="space-y-1">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-stone-900 tracking-tight">
-              Order Placed Successfully!
+          <div>
+            <span className="text-xs sm:text-sm font-bold tracking-widest uppercase text-stone-500 block mb-2">
+              Order Confirmed · #{order.orderId}
+            </span>
+            <h1 className="text-4xl sm:text-5xl font-extrabold text-stone-900 tracking-tight leading-tight">
+              Order{" "}
+              <span className="text-[#215E3F] font-serif italic font-medium tracking-normal">
+                Placed
+              </span>{" "}
+              Successfully
             </h1>
-            <p className="text-xs sm:text-sm text-stone-600 max-w-md mx-auto">
-              Thank you for shopping with SmartMart! Your grocery order has been received and is being prepared for dispatch.
+            <p className="mt-3 text-sm sm:text-base text-stone-500 leading-relaxed">
+              Thank you for shopping with SmartMart! Your fresh groceries are being packed and prepared for dispatch.
             </p>
           </div>
 
-          {/* Demo Notice Banner */}
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#FAF5EE] border border-stone-200/80 text-stone-600 text-xs text-left max-w-lg mx-auto">
-            <Info className="w-4 h-4 text-[#1E4D38] shrink-0" />
+          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#F3EEE5] border border-stone-200/80 text-stone-600 text-xs">
+            <Info className="w-3.5 h-3.5 text-[#1E4D38] shrink-0" />
             <span>
-              This is a simulated demo order. No actual payment was charged to your account, and no physical delivery will be made.
+              Simulated demo order — no payment was charged and no physical delivery will be made.
             </span>
           </div>
-        </div>
+        </header>
 
-        {/* Order Details & Summary Sections */}
-        {(
-          <div className="mt-6 space-y-6">
-            
-            {/* Quick Metadata 4-Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-5 bg-white rounded-2xl border border-stone-200/80 shadow-2xs">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-[#FAF5EE] text-[#1E4D38] flex items-center justify-center shrink-0">
-                  <Hash className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <span className="block text-[11px] text-stone-400 font-medium">
-                    Order Reference
-                  </span>
-                  <span className="text-xs sm:text-sm font-bold text-stone-900 truncate block">
-                    {order.orderId}
-                  </span>
-                </div>
+        <div className="space-y-6">
+          {/* Quick Metadata 4-Grid */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-5 rounded-[1.75rem] bg-[#F3EEE5] border border-stone-200/70">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-[#FAF7F2] text-[#1E4D38] flex items-center justify-center shrink-0">
+                <Hash className="w-4 h-4" />
               </div>
-
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-[#FAF5EE] text-[#1E4D38] flex items-center justify-center shrink-0">
-                  <Calendar className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <span className="block text-[11px] text-stone-400 font-medium">
-                    Order Date
-                  </span>
-                  <span className="text-xs sm:text-sm font-bold text-stone-900 truncate block">
-                    {order.orderDate}
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-[#FAF5EE] text-[#1E4D38] flex items-center justify-center shrink-0">
-                  {order.paymentMethod === "UPI" ? (
-                    <Smartphone className="w-4 h-4" />
-                  ) : order.paymentMethod === "Card" ? (
-                    <CreditCard className="w-4 h-4" />
-                  ) : order.paymentMethod === "NetBanking" ? (
-                    <Building className="w-4 h-4" />
-                  ) : (
-                    <Banknote className="w-4 h-4" />
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <span className="block text-[11px] text-stone-400 font-medium">
-                    Payment Method
-                  </span>
-                  <span className="text-xs sm:text-sm font-bold text-stone-900 truncate block">
-                    {PAYMENT_LABELS[order.paymentMethod] ?? (order.paymentMethod || "—")}
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-[#FAF5EE] text-[#1E4D38] flex items-center justify-center shrink-0">
-                  <Package className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <span className="block text-[11px] text-stone-400 font-medium">
-                    Payment Status
-                  </span>
-                  <span
-                    className={`text-xs sm:text-sm font-bold truncate block ${
-                      isCOD ? "text-amber-700" : "text-[#1E4D38]"
-                    }`}
-                  >
-                    {isCOD && order.paymentStatus === "Pending" ? "Due on Delivery" : order.paymentStatus}
-                  </span>
-                </div>
+              <div className="min-w-0">
+                <span className="block text-[11px] font-bold uppercase tracking-wider text-stone-400">
+                  Order Ref
+                </span>
+                <span className="text-sm font-bold text-stone-900 truncate block">
+                  #{order.orderId}
+                </span>
               </div>
             </div>
 
-            {/* Delivery Address & Schedule Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-              
-              {/* Delivery Address Card */}
-              <div className="bg-white rounded-3xl border border-stone-200/80 p-6 shadow-2xs space-y-3">
-                <div className="flex items-center gap-2.5 pb-2 border-b border-stone-100">
-                  <MapPin className="w-4 h-4 text-[#1E4D38]" />
-                  <h3 className="text-sm font-bold text-stone-900">
-                    Delivery Address
-                  </h3>
-                </div>
-                <div className="text-xs sm:text-sm space-y-1 text-stone-700">
-                  {order.customerName && (
-                    <p className="font-bold text-stone-900">{order.customerName}</p>
-                  )}
-                  <p>{order.shippingAddress || "—"}</p>
-                </div>
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-[#FAF7F2] text-[#1E4D38] flex items-center justify-center shrink-0">
+                <Calendar className="w-4 h-4" />
               </div>
-
-              {/* Delivery Timeline Card */}
-              <div className="bg-[#EAF3E7] border border-[#D5E5D1] rounded-3xl p-6 shadow-2xs space-y-3">
-                <div className="flex items-center gap-2.5 pb-2 border-b border-[#D5E5D1]/80">
-                  <Truck className="w-4 h-4 text-[#1E4D38]" />
-                  <h3 className="text-sm font-bold text-stone-900">
-                    Estimated Delivery
-                  </h3>
-                </div>
-                <div className="text-xs sm:text-sm space-y-2 text-stone-700">
-                  <p className="font-bold text-stone-900 text-base">
-                    Within 2-3 Business Days
-                  </p>
-                  <p className="text-xs text-stone-600 leading-relaxed">
-                    Packed fresh in temperature-controlled boxes. Our delivery agent will contact you before arriving at your doorstep.
-                  </p>
-                </div>
+              <div className="min-w-0">
+                <span className="block text-[11px] font-bold uppercase tracking-wider text-stone-400">
+                  Order Date
+                </span>
+                <span className="text-sm font-bold text-stone-900 truncate block">
+                  {order.orderDate}
+                </span>
               </div>
-
             </div>
 
-            {/* Purchased Items List */}
-            {order.items && order.items.length > 0 && (
-              <div className="bg-white rounded-3xl border border-stone-200/80 p-6 shadow-2xs space-y-4">
-                <h3 className="text-base font-bold text-stone-900 pb-2 border-b border-stone-100">
-                  Items in this Order ({order.items.length})
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-[#FAF7F2] text-[#1E4D38] flex items-center justify-center shrink-0">
+                {order.paymentMethod === "UPI" ? (
+                  <Smartphone className="w-4 h-4" />
+                ) : order.paymentMethod === "Card" ? (
+                  <CreditCard className="w-4 h-4" />
+                ) : order.paymentMethod === "NetBanking" ? (
+                  <Building className="w-4 h-4" />
+                ) : (
+                  <Banknote className="w-4 h-4" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <span className="block text-[11px] font-bold uppercase tracking-wider text-stone-400">
+                  Payment
+                </span>
+                <span className="text-sm font-bold text-stone-900 truncate block">
+                  {PAYMENT_LABELS[order.paymentMethod] ?? (order.paymentMethod || "—")}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-[#FAF7F2] text-[#1E4D38] flex items-center justify-center shrink-0">
+                <Package className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <span className="block text-[11px] font-bold uppercase tracking-wider text-stone-400">
+                  Status
+                </span>
+                <span
+                  className={`text-sm font-bold truncate block ${
+                    isCOD ? "text-[#9A4523]" : "text-[#1E4D38]"
+                  }`}
+                >
+                  {isCOD && order.paymentStatus === "Pending" ? "Due on Delivery" : order.paymentStatus}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Delivery Address & 1-Day Delivery Card */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+            {/* Delivery Address Card */}
+            <div className="rounded-[1.75rem] bg-[#F3EEE5] border border-stone-200/70 p-6 space-y-3">
+              <div className="flex items-center gap-2.5 pb-2 border-b border-stone-200/70">
+                <MapPin className="w-4 h-4 text-[#1E4D38]" />
+                <h3 className="text-xs font-bold uppercase tracking-widest text-stone-500">
+                  Delivery Address
                 </h3>
+              </div>
+              <div className="text-sm space-y-1 text-stone-700">
+                {order.customerName && (
+                  <p className="font-bold text-stone-900">{order.customerName}</p>
+                )}
+                <p className="leading-relaxed">{order.shippingAddress || "—"}</p>
+              </div>
+            </div>
 
-                <div className="divide-y divide-stone-100">
-                  {order.items.map((product) => (
-                    <div
-                      key={product.productId}
-                      className="py-3.5 flex items-center justify-between gap-4"
-                    >
-                      <div className="flex items-center gap-3.5 min-w-0">
-                        <div className="relative w-14 h-14 rounded-xl bg-stone-50 border border-stone-200/60 p-1 shrink-0 flex items-center justify-center overflow-hidden">
-                          <Image
-                            src={product.imageUrl}
-                            alt={product.productName}
-                            fill
-                            sizes="56px"
-                            className="object-contain p-1"
-                          />
-                        </div>
-                        <div className="min-w-0">
-                          <h4 className="text-xs sm:text-sm font-bold text-stone-900 truncate">
-                            {product.productName}
-                          </h4>
-                          <p className="text-xs text-stone-500 mt-0.5">
-                            Qty: {product.quantity} × {formatINR(product.price).replace(/\.00$/, "")}
-                          </p>
-                        </div>
-                      </div>
+            {/* Delivery Timeline Card */}
+            <div className="rounded-[1.75rem] bg-[#E3EDE3] border border-[#C7DCC7] p-6 space-y-3">
+              <div className="flex items-center gap-2.5 pb-2 border-b border-[#C7DCC7]">
+                <Truck className="w-4 h-4 text-[#1E4D38]" />
+                <h3 className="text-xs font-bold uppercase tracking-widest text-[#1E4D38]">
+                  Estimated Delivery
+                </h3>
+              </div>
+              <div className="space-y-1.5">
+                <p className="font-serif text-2xl text-[#1E4D38]">
+                  Within 1 Day
+                </p>
+                <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
+                  Packed fresh in temperature-controlled boxes. Our delivery partner will contact you before arriving at your doorstep.
+                </p>
+              </div>
+            </div>
+          </div>
 
-                      <div className="text-xs sm:text-sm font-extrabold text-stone-900 shrink-0">
-                        {formatINR(product.price * product.quantity).replace(/\.00$/, "")}
+          {/* Purchased Items List */}
+          {order.items && order.items.length > 0 && (
+            <div className="rounded-[1.75rem] bg-[#F3EEE5] border border-stone-200/70 p-6 space-y-4">
+              <h3 className="text-xs font-bold uppercase tracking-widest text-stone-500 pb-2 border-b border-stone-200/70">
+                Items in this Order ({order.items.length})
+              </h3>
+
+              <div className="divide-y divide-stone-200/70 rounded-2xl bg-white px-4">
+                {order.items.map((product) => (
+                  <div
+                    key={product.productId}
+                    className="py-3.5 flex items-center justify-between gap-4"
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <Link
+                        href={`/products/${product.productId}`}
+                        className="relative w-14 h-14 rounded-xl bg-[#F3EEE5] shrink-0 overflow-hidden"
+                      >
+                        <Image
+                          src={product.imageUrl}
+                          alt={product.productName}
+                          fill
+                          sizes="56px"
+                          className="object-cover"
+                        />
+                      </Link>
+                      <div className="min-w-0">
+                        <Link
+                          href={`/products/${product.productId}`}
+                          className="text-sm font-semibold text-stone-900 hover:text-[#1E4D38] truncate block"
+                        >
+                          {product.productName}
+                        </Link>
+                        <p className="text-xs text-stone-500 mt-0.5">
+                          Qty: {product.quantity} × {formatINR(product.price).replace(/\.00$/, "")}
+                        </p>
                       </div>
                     </div>
-                  ))}
+
+                    <div className="text-sm font-bold text-stone-900 shrink-0">
+                      {formatINR(product.price * product.quantity).replace(/\.00$/, "")}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Final Totals Breakdown */}
+              <div className="pt-3 space-y-2 text-sm text-stone-600 max-w-sm ml-auto">
+                <div className="flex justify-between items-center">
+                  <span>Items Subtotal</span>
+                  <span className="font-semibold text-stone-900">
+                    {formatINR(order.subtotal).replace(/\.00$/, "")}
+                  </span>
                 </div>
 
-                {/* Final Totals Breakdown */}
-                <div className="pt-4 border-t border-stone-100 space-y-2 text-xs sm:text-sm text-stone-600 max-w-sm ml-auto">
-                  <div className="flex justify-between items-center">
-                    <span>Items Subtotal</span>
+                <div className="flex justify-between items-center">
+                  <span>Delivery Charges</span>
+                  {order.deliveryFee === 0 ? (
+                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#E3EDE3] text-[#1E4D38]">
+                      FREE
+                    </span>
+                  ) : (
                     <span className="font-semibold text-stone-900">
-                      {formatINR(order.subtotal).replace(/\.00$/, "")}
+                      {formatINR(order.deliveryFee).replace(/\.00$/, "")}
                     </span>
-                  </div>
+                  )}
+                </div>
 
-                  <div className="flex justify-between items-center">
-                    <span>Delivery Charges</span>
-                    {order.deliveryFee === 0 ? (
-                      <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-[#E5EFE2] text-[#1E4D38]">
-                        FREE
-                      </span>
-                    ) : (
-                      <span className="font-semibold text-stone-900">
-                        {formatINR(order.deliveryFee).replace(/\.00$/, "")}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="pt-2 border-t border-stone-200 flex justify-between items-baseline font-bold text-stone-900 text-sm sm:text-base">
-                    <span>Total Amount</span>
-                    <span className="text-xl sm:text-2xl font-extrabold text-[#1E4D38]">
-                      {formatINR(order.total).replace(/\.00$/, "")}
-                    </span>
-                  </div>
+                <div className="pt-2 border-t border-stone-200/80 flex justify-between items-baseline font-bold text-stone-900">
+                  <span>Total Amount</span>
+                  <span className="text-2xl font-extrabold text-[#1E4D38]">
+                    {formatINR(order.total).replace(/\.00$/, "")}
+                  </span>
                 </div>
               </div>
-            )}
+            </div>
+          )}
 
-            {/* Bottom Actions Row */}
-            <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-4">
-              <button
-                onClick={() => window.print()}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-stone-200 bg-white text-stone-700 font-bold text-xs sm:text-sm hover:bg-stone-50 transition shadow-2xs cursor-pointer"
+          {/* Bottom Actions Row */}
+          <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full border border-stone-200 bg-white text-stone-700 font-semibold text-sm hover:bg-[#F3EEE5] transition cursor-pointer"
+            >
+              <Printer className="w-4 h-4" />
+              <span>Print Receipt</span>
+            </button>
+
+            <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
+              <Link
+                href="/orders"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full border border-stone-200 bg-white text-stone-800 font-semibold text-sm hover:bg-[#F3EEE5] transition"
               >
-                <Printer className="w-4 h-4" />
-                <span>Print Receipt</span>
-              </button>
+                <ShoppingBag className="w-4 h-4" />
+                <span>View My Orders</span>
+              </Link>
 
               <Link
                 href="/products"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3 rounded-xl bg-[#1E4D38] hover:bg-[#163C2B] text-white font-bold text-sm shadow-xs transition-colors cursor-pointer"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3 rounded-full bg-[#1E4D38] hover:bg-[#163C2B] text-[#FAF7F2] font-semibold text-sm transition-colors"
               >
                 <span>Continue Shopping</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
-
           </div>
-        )}
+        </div>
       </main>
+
+      <CinematicFooter />
     </div>
   );
 }
