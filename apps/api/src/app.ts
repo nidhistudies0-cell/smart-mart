@@ -1,7 +1,7 @@
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
-import helmet from "helmet";
+import * as helmetModule from "helmet";
 import morgan from "morgan";
 import { env } from "./config/env.js";
 import healthRoutes from "./modules/health/health.routes.js";
@@ -21,6 +21,12 @@ import { meRoutes } from "./modules/me/me.routes.js";
 import { adminRoutes } from "./modules/admins/admins.routes.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { notFound } from "./utils/httpError.js";
+
+// Vercel's build-time type checker resolves helmet's dual ESM/CJS types
+// differently than a local `tsc` run and sees the default import as
+// non-callable; grabbing it off the namespace via `any` sidesteps that
+// without changing the runtime import, which already works correctly.
+const helmet: any = (helmetModule as any).default;
 
 const app = express();
 
