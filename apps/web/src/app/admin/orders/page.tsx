@@ -4,6 +4,14 @@ import { useEffect, useState } from "react";
 import { fetchApi } from "@/lib/api";
 import { ChevronDown, ChevronUp, Clock, CheckCircle, Truck, Package, XCircle } from "lucide-react";
 
+const ALLOWED_TRANSITIONS: Record<string, string[]> = {
+  Pending: ["Confirmed", "Cancelled"],
+  Confirmed: ["Shipped", "Cancelled"],
+  Shipped: ["Delivered", "Cancelled"],
+  Delivered: [],
+  Cancelled: [],
+};
+
 export default function OrdersPage() {
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -46,8 +54,8 @@ export default function OrdersPage() {
       });
       loadOrders();
       if (expandedId === orderId) {
-        toggleExpand(orderId);
-        toggleExpand(orderId);
+        const details = await fetchApi(`/api/orders/${orderId}`);
+        setOrderDetails(details);
       }
     } catch (err: any) {
       alert(err.message);
@@ -106,14 +114,21 @@ export default function OrdersPage() {
                           <StatusIcon status={order.orderStatus} />
                           <select
                             value={order.orderStatus}
+                            disabled={(ALLOWED_TRANSITIONS[order.orderStatus] ?? []).length === 0}
                             onChange={(e) => handleStatusChange(order.orderId, e.target.value)}
-                            className="bg-transparent border-none text-sm font-medium focus:ring-0 cursor-pointer p-0 m-0"
+                            className="bg-transparent border-none text-sm font-medium focus:ring-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-75 p-0 m-0"
                           >
-                            <option value="Pending">Pending</option>
-                            <option value="Confirmed">Confirmed</option>
-                            <option value="Shipped">Shipped</option>
-                            <option value="Delivered">Delivered</option>
-                            <option value="Cancelled">Cancelled</option>
+                            {["Pending", "Confirmed", "Shipped", "Delivered", "Cancelled"]
+                              .filter(
+                                (statusOption) =>
+                                  statusOption === order.orderStatus ||
+                                  (ALLOWED_TRANSITIONS[order.orderStatus] ?? []).includes(statusOption)
+                              )
+                              .map((statusOption) => (
+                                <option key={statusOption} value={statusOption}>
+                                  {statusOption}
+                                </option>
+                              ))}
                           </select>
                         </div>
                       </td>

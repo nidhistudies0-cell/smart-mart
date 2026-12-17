@@ -14,10 +14,10 @@ export interface ApiProduct {
   imageUrl: string | null;
   isActive: boolean;
   categoryId: number;
-  supplierId: number;
+  supplierId?: number;
   createdAt?: string;
   categoryName: string | null;
-  supplierName: string | null;
+  supplierName?: string | null;
   currentStock: number | null;
   reorderLevel?: number | null;
 }

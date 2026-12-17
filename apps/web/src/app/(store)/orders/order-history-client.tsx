@@ -25,6 +25,7 @@ import { OrderSummary, OrderDetail, OrderStatus } from "@/types/orders";
 import { authClient } from "@/lib/auth-client";
 import { Navbar } from "@/components/store/Navbar";
 import { CinematicFooter } from "@/components/ui/motion-footer";
+import ConfirmModal from "@/components/ui/confirm-modal";
 
 const price = (n: number | string) => formatINR(Number(n)).replace(/\.00$/, "");
 
@@ -68,6 +69,10 @@ export default function OrderHistoryClient() {
   const [expandedOrderId, setExpandedOrderId] = useState<number | null>(null);
   const [detailsCache, setDetailsCache] = useState<Record<number, OrderDetail>>({});
   const [loadingDetailsId, setLoadingDetailsId] = useState<number | null>(null);
+
+  // Cancel order modal state
+  const [orderToCancel, setOrderToCancel] = useState<OrderSummary | null>(null);
+  const [cancelling, setCancelling] = useState(false);
 
   const loadOrders = useCallback(async () => {
     // If session is still loading, wait
@@ -132,6 +137,36 @@ export default function OrderHistoryClient() {
       } finally {
         setLoadingDetailsId(null);
       }
+    }
+  };
+
+  const handleConfirmCancelOrder = async () => {
+    if (!orderToCancel) return;
+    setCancelling(true);
+    setError(null);
+    try {
+      await fetchApi(`/api/orders/${orderToCancel.orderId}/cancel`, {
+        method: "POST",
+      });
+      const updatedDetails = await fetchApi<OrderDetail>(`/api/orders/${orderToCancel.orderId}`);
+      setDetailsCache((prev) => ({ ...prev, [orderToCancel.orderId]: updatedDetails }));
+      setOrders((prev) =>
+        selectedStatus !== "ALL" && selectedStatus !== "Cancelled"
+          ? prev.filter((o) => o.orderId !== orderToCancel.orderId)
+          : prev.map((o) =>
+              o.orderId === orderToCancel.orderId ? { ...o, orderStatus: "Cancelled" } : o
+            )
+      );
+      setOrderToCancel(null);
+    } catch (err: unknown) {
+      const msg =
+        err instanceof ApiError || err instanceof Error
+          ? err.message
+          : "Failed to cancel order.";
+      setError(msg);
+      setOrderToCancel(null);
+    } finally {
+      setCancelling(false);
     }
   };
 
@@ -407,6 +442,8 @@ export default function OrderHistoryClient() {
                                           className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                                             details.payment.paymentStatus === "Completed"
                                               ? "bg-[#E3EDE3] text-[#1E4D38]"
+                                              : details.payment.paymentStatus === "Refunded"
+                                              ? "bg-[#DCEAE7] text-[#2B5F59]"
                                               : "bg-[#F6E3D8] text-[#9A4523]"
                                           }`}
                                         >
@@ -436,6 +473,19 @@ export default function OrderHistoryClient() {
                                   <span>{details.shippingAddress || "Standard delivery address"}</span>
                                 </div>
                               </section>
+
+                              {(order.orderStatus === "Pending" || order.orderStatus === "Confirmed") && (
+                                <div className="pt-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => setOrderToCancel(order)}
+                                    className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 transition-colors hover:bg-rose-100 cursor-pointer"
+                                  >
+                                    <XCircle size={16} />
+                                    Cancel Order
+                                  </button>
+                                </div>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -448,6 +498,20 @@ export default function OrderHistoryClient() {
           </ul>
         )}
       </main>
+
+      <ConfirmModal
+        isOpen={orderToCancel !== null}
+        title={orderToCancel ? `Cancel Order #${orderToCancel.orderId}?` : "Cancel Order?"}
+        description="Are you sure you want to cancel this order? Items will be returned to stock and any completed payment will be marked for refund."
+        confirmText="Yes, Cancel Order"
+        cancelText="Keep Order"
+        confirmVariant="danger"
+        isLoading={cancelling}
+        onConfirm={handleConfirmCancelOrder}
+        onClose={() => {
+          if (!cancelling) setOrderToCancel(null);
+        }}
+      />
 
       <CinematicFooter />
     </div>

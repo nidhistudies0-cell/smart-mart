@@ -5,8 +5,40 @@ import { badRequest, notFound } from "../../utils/httpError.js";
 
 const router = Router();
 
-// GET /api/products?search=&categoryId=&supplierId=&isActive= — Public store catalog
+// GET /api/products?search=&categoryId= — Public store catalog (active products only)
 router.get("/", async (req, res, next) => {
+  try {
+    const { search, categoryId } = req.query as Record<string, string>;
+    const conditions: any[] = [eq(product.isActive, true)];
+    if (search) conditions.push(ilike(product.productName, `%${search}%`));
+    if (categoryId) conditions.push(eq(product.categoryId, Number(categoryId)));
+
+    const rows = await db
+      .select({
+        productId: product.productId,
+        productName: product.productName,
+        description: product.description,
+        price: product.price,
+        expiryDate: product.expiryDate,
+        imageUrl: product.imageUrl,
+        isActive: product.isActive,
+        categoryId: product.categoryId,
+        createdAt: product.createdAt,
+        categoryName: category.categoryName,
+        currentStock: inventory.currentStock,
+      })
+      .from(product)
+      .leftJoin(category, eq(product.categoryId, category.categoryId))
+      .leftJoin(inventory, eq(product.productId, inventory.productId))
+      .where(and(...conditions))
+      .orderBy(asc(product.productName));
+    res.json(rows);
+  } catch (err) { next(err); }
+});
+
+// GET /api/products/admin?search=&categoryId=&supplierId=&isActive= — Full admin catalog
+// Must stay above GET /:id so "admin" isn't read as an id.
+router.get("/admin", requireAdmin, async (req, res, next) => {
   try {
     const { search, categoryId, supplierId, isActive } = req.query as Record<string, string>;
     const conditions: any[] = [];
@@ -104,7 +136,7 @@ router.post("/", requireAdmin, async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// GET /api/products/:id — Public
+// GET /api/products/:id — Public (active products only)
 router.get("/:id", async (req, res, next) => {
   try {
     const id = Number(req.params.id);
@@ -118,18 +150,14 @@ router.get("/:id", async (req, res, next) => {
         imageUrl: product.imageUrl,
         isActive: product.isActive,
         categoryId: product.categoryId,
-        supplierId: product.supplierId,
         createdAt: product.createdAt,
         categoryName: category.categoryName,
-        supplierName: supplier.supplierName,
         currentStock: inventory.currentStock,
-        reorderLevel: inventory.reorderLevel,
       })
       .from(product)
       .leftJoin(category, eq(product.categoryId, category.categoryId))
-      .leftJoin(supplier, eq(product.supplierId, supplier.supplierId))
       .leftJoin(inventory, eq(product.productId, inventory.productId))
-      .where(eq(product.productId, id));
+      .where(and(eq(product.productId, id), eq(product.isActive, true)));
     if (!row) return next(notFound("Product not found"));
     res.json(row);
   } catch (err) { next(err); }

@@ -45,8 +45,8 @@ router.patch("/:id", requireAdmin, async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// DELETE /api/categories/:id
-router.delete("/:id", async (req, res, next) => {
+// DELETE /api/categories/:id (Admin only)
+router.delete("/:id", requireAdmin, async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     const [row] = await db.delete(category).where(eq(category.categoryId, id)).returning();

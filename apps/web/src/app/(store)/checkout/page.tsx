@@ -864,7 +864,7 @@ export default function CheckoutPage() {
                       </p>
                       <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FAF7F2] text-[#1E4D38] text-xs font-semibold">
                         <Truck className="w-3.5 h-3.5" />
-                        <span>Delivery within 2-3 business days</span>
+                        <span>Delivery within 1 day</span>
                       </div>
                     </div>
                   </div>

@@ -146,7 +146,7 @@ export function ProductCard({
               className={`text-xs font-semibold ${isInStock ? "text-[#1E4D38]" : "text-rose-600"
                 }`}
             >
-              {isInStock ? `In Stock (${product.currentStock})` : "Out of Stock"}
+              {isInStock ? "In Stock" : "Out of Stock"}
             </span>
           </div>
         </div>
