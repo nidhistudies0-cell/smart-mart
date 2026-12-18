@@ -1,8 +1,8 @@
 import type { Request, RequestHandler } from "express";
 import { fromNodeHeaders } from "better-auth/node";
 import { db, eq, customer, admin } from "@smartmart/db";
-import { auth } from "../auth/auth";
-import { unauthorized, forbidden } from "../utils/httpError";
+import { auth } from "../auth/auth.js";
+import { unauthorized, forbidden } from "../utils/httpError.js";
 
 export type Role = "customer" | "admin";
 export interface AuthContext {
