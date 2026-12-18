@@ -1,7 +1,7 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { db, customer, user, session, account, verification } from "@smartmart/db";
-import { env } from "../config/env";
+import { env } from "../config/env.js";
 
 export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
