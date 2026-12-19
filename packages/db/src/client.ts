@@ -4,11 +4,20 @@ import ws from "ws";
 import * as schema from "./schema.js";
 import * as dotenv from "dotenv";
 import { fileURLToPath } from "url";
+import { existsSync } from "fs";
 import path from "path";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-dotenv.config({ path: path.resolve(__dirname, "../../../.env") });
+// This file runs from src/ (tsx) and dist/src/ (compiled), so search upward for the repo's .env.
+function findEnvFile(start: string): string | undefined {
+  for (let dir = start; ; dir = path.dirname(dir)) {
+    const candidate = path.join(dir, ".env");
+    if (existsSync(candidate)) return candidate;
+    if (path.dirname(dir) === dir) return undefined;
+  }
+}
+
+const envFile = findEnvFile(path.dirname(fileURLToPath(import.meta.url)));
+if (envFile) dotenv.config({ path: envFile });
 
 if (!process.env.DATABASE_URL) {
   throw new Error("DATABASE_URL is missing in environment variables.");
