@@ -297,6 +297,8 @@ export function CinematicFooter() {
               <Link href="/products" className="hover:text-[var(--forest-fg)] transition-colors">All products</Link>
               <Link href="/#categories" className="hover:text-[var(--forest-fg)] transition-colors">Categories</Link>
               <Link href="/#products" className="hover:text-[var(--forest-fg)] transition-colors">Popular picks</Link>
+              <Link href="/privacy" className="hover:text-[var(--forest-fg)] transition-colors">Privacy</Link>
+              <Link href="/terms" className="hover:text-[var(--forest-fg)] transition-colors">Terms</Link>
             </nav>
 
             <MagneticButton
