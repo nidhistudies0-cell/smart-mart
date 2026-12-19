@@ -7,7 +7,6 @@
     "packages/*"
   ],
   "scripts": {
-    "postinstall": "npm run build -w @smartmart/db",
     "dev": "npm run dev:api & npm run dev:web",
     "dev:api": "npm run dev -w @smartmart/api",
     "dev:web": "npm run dev -w @smartmart/web",
