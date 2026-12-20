@@ -307,7 +307,7 @@ export function Navbar({
               {/* Wishlist Icon */}
               <Link
                 href="/wishlist"
-                onClick={(e) => {
+                onClick={(e: React.MouseEvent<HTMLAnchorElement>) => {
                   if (!session?.user) {
                     e.preventDefault();
                     router.push("/login");
@@ -331,7 +331,7 @@ export function Navbar({
               {/* Minimalist Cart Icon */}
               <Link
                 href="/cart"
-                onClick={(e) => {
+                onClick={(e: React.MouseEvent<HTMLAnchorElement>) => {
                   if (!session?.user) {
                     e.preventDefault();
                     router.push("/login");
@@ -476,7 +476,7 @@ export function Navbar({
             </Link>
             <Link
               href="/wishlist"
-              onClick={(e) => {
+              onClick={(e: React.MouseEvent<HTMLAnchorElement>) => {
                 setMobileMenuOpen(false);
                 if (!session?.user) {
                   e.preventDefault();
