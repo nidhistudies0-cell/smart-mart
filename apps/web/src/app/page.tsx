@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Navbar } from "@/components/store/Navbar";
 import { HeroSection } from "@/components/store/HeroSection";
 import { CategorySection } from "@/components/store/CategorySection";
+import { CatalogError } from "@/components/store/CatalogError";
 import { FeaturedProducts } from "@/components/store/FeaturedProducts";
 import { BuyAgain } from "@/components/store/BuyAgain";
 import { FreshPromiseBento } from "@/components/store/FreshPromiseBento";
@@ -17,7 +18,7 @@ export default function HomePage() {
   const { addToCart, showToast } = useCart();
   const router = useRouter();
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-  const { products, categories, loading } = useCatalog();
+  const { products, categories, loading, error, retry } = useCatalog();
 
   // Featured pool = in-stock products; FeaturedProducts picks a varied rail from it
   const featuredProducts = useMemo(() => {
@@ -58,13 +59,18 @@ export default function HomePage() {
         <HeroSection
           products={products}
           categories={categories}
-          loading={loading}
+          loading={loading && !error}
+          unavailable={!!error}
           onAddToCart={handleAddToCart}
         />
 
 
         {/* Everything after the hero rides up over it like a curtain */}
         <div className="hero-curtain-cover">
+        {error ? (
+          <CatalogError onRetry={retry} retrying={loading} />
+        ) : (
+        <>
         {/* D. Shop by Category */}
         <CategorySection
           categories={categories}
@@ -84,9 +90,11 @@ export default function HomePage() {
             showToast("Showing all popular picks");
           }}
         />
+        </>
+        )}
 
         {/* F. Why SmartMart: promo + promises as a bento grid */}
-        <FreshPromiseBento products={products} loading={loading} />
+        <FreshPromiseBento products={products} loading={loading} unavailable={!!error} />
         </div>
       </main>
 

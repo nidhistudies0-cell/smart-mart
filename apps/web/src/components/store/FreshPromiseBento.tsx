@@ -15,13 +15,15 @@ const formatRupees = (n: number) => `₹${Math.ceil(n).toLocaleString("en-IN")}`
 interface FreshPromiseBentoProps {
   products?: Product[];
   loading?: boolean;
+  /** The catalog failed to load, so there is no stock count to show. */
+  unavailable?: boolean;
 }
 
 const tileBase =
   // Hover lift uses the CSS `translate` property so it never fights GSAP's `transform` tween
   "relative overflow-hidden rounded-3xl border transition-[translate,box-shadow] duration-300 hover:[translate:0_-4px] hover:shadow-xl";
 
-export function FreshPromiseBento({ products = [], loading = false }: FreshPromiseBentoProps) {
+export function FreshPromiseBento({ products = [], loading = false, unavailable = false }: FreshPromiseBentoProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const [inView, setInView] = useState(false);
 
@@ -180,7 +182,7 @@ export function FreshPromiseBento({ products = [], loading = false }: FreshPromi
             </span>
             <div>
               <p className="text-5xl sm:text-6xl font-extrabold tracking-tight text-stone-900 leading-none">
-                {inView && !loading ? <CountUp to={inStock.length} /> : "0"}
+                {unavailable ? "—" : inView && !loading ? <CountUp to={inStock.length} /> : "0"}
               </p>
               <p className="text-sm text-stone-500 mt-1">items ready to ship</p>
             </div>
