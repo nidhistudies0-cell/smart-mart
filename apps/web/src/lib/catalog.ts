@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { fetchApi } from "@/lib/api";
 import { Category, Product } from "@/types/store";
 import { ApiCategory, ApiProduct, mapCategory, mapProduct } from "@/lib/product-mapper";
@@ -38,6 +38,8 @@ interface CatalogState {
   categories: Category[];
   loading: boolean;
   error: string | null;
+  /** Load again after a failure. `error` stays set until the new attempt succeeds. */
+  retry: () => void;
 }
 
 type CatalogData = { products: Product[]; categories: Category[] };
@@ -82,12 +84,18 @@ export function invalidateCatalog() {
  * Served from the shared copy when there is one, then refreshed in the background.
  */
 export function useCatalog({ activeOnly = true }: { activeOnly?: boolean } = {}): CatalogState {
-  const [state, setState] = useState<CatalogState>(() => {
+  const [state, setState] = useState<Omit<CatalogState, "retry">>(() => {
     const cached = cache.get(activeOnly);
     return cached
       ? { ...cached, loading: false, error: null }
       : { products: [], categories: [], loading: true, error: null };
   });
+
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => {
+    setState((prev) => ({ ...prev, loading: true }));
+    setAttempt((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -109,7 +117,7 @@ export function useCatalog({ activeOnly = true }: { activeOnly?: boolean } = {})
     return () => {
       active = false;
     };
-  }, [activeOnly]);
+  }, [activeOnly, attempt]);
 
-  return state;
+  return { ...state, retry };
 }

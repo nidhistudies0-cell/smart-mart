@@ -24,6 +24,8 @@ interface HeroSectionProps {
   products: Product[];
   categories: Category[];
   loading?: boolean;
+  /** The catalog failed to load, so there is no stock count to show. */
+  unavailable?: boolean;
   onAddToCart?: (product: Product) => void;
 }
 
@@ -92,7 +94,7 @@ function PriceTag({
   );
 }
 
-export function HeroSection({ products, categories, loading = false, onAddToCart }: HeroSectionProps) {
+export function HeroSection({ products, categories, loading = false, unavailable = false, onAddToCart }: HeroSectionProps) {
   const showcase = useMemo(() => pickShowcase(products), [products]);
   const inStockCount = products.filter((p) => (p.currentStock ?? 0) > 0).length;
   const categoryNames = categories.map((c) => c.categoryName);
@@ -203,6 +205,7 @@ export function HeroSection({ products, categories, loading = false, onAddToCart
               <Truck className="h-4 w-4 text-[var(--forest-primary-soft)]" aria-hidden="true" />
               Free delivery over ₹1,000
             </li>
+            {!unavailable && (
             <li className="flex items-center gap-2">
               <Package className="h-4 w-4 text-[var(--forest-primary-soft)]" aria-hidden="true" />
               <span>
@@ -212,6 +215,7 @@ export function HeroSection({ products, categories, loading = false, onAddToCart
                 items in stock now
               </span>
             </li>
+            )}
             <li className="flex items-center gap-2">
               <Lock className="h-4 w-4 text-[var(--forest-primary-soft)]" aria-hidden="true" />
               Secure payments
