@@ -1,8 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { fetchApi } from "@/lib/api";
-import { ChevronDown, ChevronUp, Clock, CheckCircle, Truck, Package, XCircle } from "lucide-react";
+import { ChevronDown, ShoppingBag } from "lucide-react";
+import {
+  Card, Eyebrow, EmptyState, ErrorState, IconButton, LoadingState, PageHeader, StatusSelect, Table, TableInset,
+  TableMessage, TBody, Td, Th, THead, Tr,
+} from "@/components/admin/ui";
 
 const ALLOWED_TRANSITIONS: Record<string, string[]> = {
   Pending: ["Confirmed", "Cancelled"],
@@ -15,14 +19,20 @@ const ALLOWED_TRANSITIONS: Record<string, string[]> = {
 export default function OrdersPage() {
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [orderDetails, setOrderDetails] = useState<any>(null);
+  const [detailsError, setDetailsError] = useState("");
 
   const loadOrders = () => {
     setLoading(true);
+    setError("");
     fetchApi<any[]>("/api/orders")
       .then(setOrders)
-      .catch((err) => console.error(err))
+      .catch((err) => {
+        console.error(err);
+        setError(err.message);
+      })
       .finally(() => setLoading(false));
   };
 
@@ -38,11 +48,13 @@ export default function OrdersPage() {
     }
     setExpandedId(orderId);
     setOrderDetails(null);
+    setDetailsError("");
     try {
       const details = await fetchApi(`/api/orders/${orderId}`);
       setOrderDetails(details);
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
+      setDetailsError(err.message);
     }
   };
 
@@ -62,144 +74,156 @@ export default function OrdersPage() {
     }
   };
 
-  const StatusIcon = ({ status }: { status: string }) => {
-    switch (status) {
-      case "Pending": return <Clock size={16} className="text-amber-500" />;
-      case "Confirmed": return <CheckCircle size={16} className="text-blue-500" />;
-      case "Shipped": return <Truck size={16} className="text-indigo-500" />;
-      case "Delivered": return <Package size={16} className="text-emerald-500" />;
-      case "Cancelled": return <XCircle size={16} className="text-rose-500" />;
-      default: return null;
-    }
-  };
-
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Customer Orders</h1>
-      </div>
+      <PageHeader
+        eyebrow="Fulfilment"
+        title="Customer"
+        accent="orders"
+        description="Change a status right in the table, or open an order for its items and payment."
+      />
 
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+      <Card>
         {loading ? (
-          <div className="p-8 text-center text-gray-500">Loading orders...</div>
+          <LoadingState label="Loading orders..." />
+        ) : error ? (
+          <ErrorState title="Could not load orders" message={error} onRetry={loadOrders} />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="bg-gray-50/50 text-gray-500 text-xs uppercase tracking-wider">
-                <tr>
-                  <th className="px-6 py-4 font-medium">Order ID / Date</th>
-                  <th className="px-6 py-4 font-medium">Customer</th>
-                  <th className="px-6 py-4 font-medium">Total</th>
-                  <th className="px-6 py-4 font-medium">Status</th>
-                  <th className="px-6 py-4 font-medium text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {orders.map((order) => (
+          <Table minWidth={720}>
+            <THead>
+              <Th>Order ID / Date</Th>
+              <Th>Customer</Th>
+              <Th>Total</Th>
+              <Th>Status</Th>
+              <Th className="text-right">Details</Th>
+            </THead>
+            <TBody>
+              {orders.map((order) => {
+                const expanded = expandedId === order.orderId;
+                const nextStatuses = ALLOWED_TRANSITIONS[order.orderStatus] ?? [];
+                return (
                   <React.Fragment key={order.orderId}>
-                    <tr className={`hover:bg-gray-50/50 transition-colors ${expandedId === order.orderId ? 'bg-gray-50/50' : ''}`}>
-                      <td className="px-6 py-4">
-                        <div className="font-medium text-gray-900">#{order.orderId}</div>
-                        <div className="text-xs text-gray-500 mt-1">{new Date(order.orderDate).toLocaleString()}</div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="font-medium text-gray-900">{order.customerName}</div>
-                        <div className="text-xs text-gray-500 mt-1">{order.customerEmail}</div>
-                      </td>
-                      <td className="px-6 py-4 font-medium text-gray-900">
+                    <Tr selected={expanded}>
+                      <Td>
+                        <div className="font-semibold text-stone-900">#{order.orderId}</div>
+                        <div className="text-xs text-stone-500">{new Date(order.orderDate).toLocaleString()}</div>
+                      </Td>
+                      <Td>
+                        <div className="font-semibold text-stone-900">{order.customerName}</div>
+                        <div className="text-xs text-stone-500">{order.customerEmail}</div>
+                      </Td>
+                      <Td className="font-semibold text-stone-900">
                         ₹{Number(order.totalAmount).toLocaleString("en-IN")}
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-1.5">
-                          <StatusIcon status={order.orderStatus} />
-                          <select
-                            value={order.orderStatus}
-                            disabled={(ALLOWED_TRANSITIONS[order.orderStatus] ?? []).length === 0}
-                            onChange={(e) => handleStatusChange(order.orderId, e.target.value)}
-                            className="bg-transparent border-none text-sm font-medium focus:ring-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-75 p-0 m-0"
-                          >
-                            {["Pending", "Confirmed", "Shipped", "Delivered", "Cancelled"]
-                              .filter(
-                                (statusOption) =>
-                                  statusOption === order.orderStatus ||
-                                  (ALLOWED_TRANSITIONS[order.orderStatus] ?? []).includes(statusOption)
-                              )
-                              .map((statusOption) => (
-                                <option key={statusOption} value={statusOption}>
-                                  {statusOption}
-                                </option>
-                              ))}
-                          </select>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        <button 
-                          onClick={() => toggleExpand(order.orderId)}
-                          className="text-gray-500 hover:text-indigo-600 transition-colors p-1"
-                        >
-                          {expandedId === order.orderId ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
-                        </button>
-                      </td>
-                    </tr>
-                    {expandedId === order.orderId && (
-                      <tr className="bg-gray-50/30">
-                        <td colSpan={5} className="px-6 py-6 border-t border-gray-100">
-                          {orderDetails ? (
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                              <div>
-                                <h4 className="font-semibold text-gray-900 mb-4 text-sm uppercase tracking-wider">Order Items</h4>
-                                <ul className="space-y-3">
-                                  {orderDetails.items.map((item: any) => (
-                                    <li key={item.orderDetailId} className="flex justify-between items-center text-sm bg-white p-3 rounded-lg border border-gray-100">
-                                      <span className="font-medium text-gray-900">{item.productName} <span className="text-gray-500 font-normal">x{item.quantity}</span></span>
-                                      <span className="text-gray-900 font-medium">₹{(Number(item.unitPrice) * item.quantity).toLocaleString("en-IN")}</span>
-                                    </li>
-                                  ))}
-                                </ul>
-                              </div>
-                              <div className="space-y-6">
-                                <div>
-                                  <h4 className="font-semibold text-gray-900 mb-2 text-sm uppercase tracking-wider">Shipping Details</h4>
-                                  <div className="text-sm text-gray-600 bg-white p-4 rounded-lg border border-gray-100">
-                                    {orderDetails.shippingAddress || "No shipping address provided."}
-                                  </div>
-                                </div>
-                                <div>
-                                  <h4 className="font-semibold text-gray-900 mb-2 text-sm uppercase tracking-wider">Payment Information</h4>
-                                  <div className="text-sm bg-white p-4 rounded-lg border border-gray-100">
-                                    {orderDetails.payment ? (
-                                      <div className="space-y-1">
-                                        <div className="flex justify-between"><span className="text-gray-500">Method:</span> <span className="font-medium text-gray-900">{orderDetails.payment.paymentMethod}</span></div>
-                                        <div className="flex justify-between"><span className="text-gray-500">Status:</span> <span className={`font-medium ${orderDetails.payment.paymentStatus === 'Completed' ? 'text-emerald-600' : 'text-amber-600'}`}>{orderDetails.payment.paymentStatus}</span></div>
-                                        <div className="flex justify-between"><span className="text-gray-500">Amount Paid:</span> <span className="font-medium text-gray-900">₹{Number(orderDetails.payment.amount).toLocaleString("en-IN")}</span></div>
-                                      </div>
-                                    ) : (
-                                      <span className="text-gray-500">No payment record found.</span>
-                                    )}
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="text-center py-4 text-gray-500 text-sm">Loading details...</div>
+                      </Td>
+                      <Td>
+                        <StatusSelect
+                          status={order.orderStatus}
+                          options={["Pending", "Confirmed", "Shipped", "Delivered", "Cancelled"].filter(
+                            (statusOption) => statusOption === order.orderStatus || nextStatuses.includes(statusOption)
                           )}
+                          disabled={nextStatuses.length === 0}
+                          onChange={(e) => handleStatusChange(order.orderId, e.target.value)}
+                          aria-label={`Status of order #${order.orderId}`}
+                        />
+                      </Td>
+                      <Td className="text-right">
+                        <IconButton
+                          label={`${expanded ? "Hide" : "Show"} details of order #${order.orderId}`}
+                          aria-expanded={expanded}
+                          onClick={() => toggleExpand(order.orderId)}
+                        >
+                          <ChevronDown className={`transition-transform ${expanded ? "rotate-180" : ""}`} />
+                        </IconButton>
+                      </Td>
+                    </Tr>
+                    {expanded && (
+                      <tr className="bg-[#FAF7F2]">
+                        <td colSpan={5}>
+                          <TableInset>
+                            {orderDetails ? (
+                              <OrderDetails details={orderDetails} />
+                            ) : detailsError ? (
+                              <p role="alert" className="px-5 py-6 text-center text-sm text-[#9C2F1B]">
+                                Could not load this order: {detailsError}
+                              </p>
+                            ) : (
+                              <p role="status" className="animate-pulse px-5 py-6 text-center text-sm text-stone-500">
+                                Loading details...
+                              </p>
+                            )}
+                          </TableInset>
                         </td>
                       </tr>
                     )}
                   </React.Fragment>
-                ))}
-                {orders.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="px-6 py-8 text-center text-gray-500">No orders found.</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                );
+              })}
+              {orders.length === 0 && (
+                <TableMessage colSpan={5}>
+                  <EmptyState icon={ShoppingBag} title="No orders found." description="New orders show up here as shoppers check out." />
+                </TableMessage>
+              )}
+            </TBody>
+          </Table>
         )}
-      </div>
+      </Card>
     </div>
   );
 }
 
-import React from "react";
+const detailBox = "rounded-2xl border border-stone-200/80 bg-white text-sm";
+
+function OrderDetails({ details }: { details: any }) {
+  return (
+    <div className="grid grid-cols-1 gap-5 p-5 md:grid-cols-2">
+      <div>
+        <Eyebrow className="mb-2">Order Items</Eyebrow>
+        <ul className={`${detailBox} divide-y divide-stone-100`}>
+          {details.items.map((item: any) => (
+            <li key={item.orderDetailId} className="flex items-center justify-between gap-3 px-4 py-2.5">
+              <span className="font-medium text-stone-900">
+                {item.productName} <span className="font-normal text-stone-500">x{item.quantity}</span>
+              </span>
+              <span className="font-semibold text-stone-900">
+                ₹{(Number(item.unitPrice) * item.quantity).toLocaleString("en-IN")}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="space-y-4">
+        <div>
+          <Eyebrow className="mb-2">Shipping Details</Eyebrow>
+          <div className={`${detailBox} px-4 py-3 text-stone-600`}>
+            {details.shippingAddress || "No shipping address provided."}
+          </div>
+        </div>
+        <div>
+          <Eyebrow className="mb-2">Payment Information</Eyebrow>
+          <div className={`${detailBox} px-4 py-3`}>
+            {details.payment ? (
+              <dl className="space-y-1.5 [&>div]:flex [&>div]:justify-between [&_dt]:text-stone-500">
+                <div>
+                  <dt>Method</dt>
+                  <dd className="font-medium text-stone-900">{details.payment.paymentMethod}</dd>
+                </div>
+                <div>
+                  <dt>Status</dt>
+                  <dd className={`font-medium ${details.payment.paymentStatus === "Completed" ? "text-[#215E3F]" : "text-[#8A431B]"}`}>
+                    {details.payment.paymentStatus}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Amount Paid</dt>
+                  <dd className="font-medium text-stone-900">₹{Number(details.payment.amount).toLocaleString("en-IN")}</dd>
+                </div>
+              </dl>
+            ) : (
+              <span className="text-stone-500">No payment record found.</span>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

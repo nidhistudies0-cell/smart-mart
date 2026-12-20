@@ -1,27 +1,37 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { 
-  ShoppingCart, 
-  Box, 
-  Users, 
-  Calendar, 
-  ChevronDown, 
-  TrendingUp, 
-  ArrowUpRight,
+import {
+  BarChart3,
+  Box,
+  Calendar,
   ChevronRight,
+  FileSpreadsheet,
   PackageCheck,
   RotateCcw,
-  BarChart3,
-  FileSpreadsheet
+  ShoppingBag,
+  ShoppingCart,
+  Users,
 } from "lucide-react";
 import { fetchApi } from "@/lib/api";
+import { SalesTrendChart } from "@/components/admin/charts";
+import {
+  Card, CardHeader, CardLink, EmptyState, ErrorState, LoadingState, StatCard, StatusBadge, StockBadge, Table,
+  TableMessage, TBody, Td, Th, THead, Thumb, Tr,
+} from "@/components/admin/ui";
+
+const QUICK_ACTIONS = [
+  { href: "/admin/management", icon: PackageCheck, title: "Manage Products", text: "Add, update or remove products" },
+  { href: "/admin/management", icon: RotateCcw, title: "Update Inventory", text: "Restock or modify stock levels" },
+  { href: "/admin/orders", icon: FileSpreadsheet, title: "View Orders", text: "Track and manage all orders" },
+  { href: "/admin/reports", icon: BarChart3, title: "View Reports", text: "Sales, inventory and customer insights" },
+];
 
 export default function AdminDashboardPage() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [salesRange, setSalesRange] = useState("Last 7 Days");
+  const [error, setError] = useState("");
   const [todayFormatted, setTodayFormatted] = useState("15 Oct 2026");
 
   useEffect(() => {
@@ -35,7 +45,9 @@ export default function AdminDashboardPage() {
     );
   }, []);
 
-  useEffect(() => {
+  const loadDashboard = () => {
+    setLoading(true);
+    setError("");
     fetchApi<any>("/api/reports/dashboard")
       .then((res) => {
         setData(res);
@@ -43,8 +55,13 @@ export default function AdminDashboardPage() {
       })
       .catch((err) => {
         console.error("Dashboard data load error:", err);
+        setError(err.message);
         setLoading(false);
       });
+  };
+
+  useEffect(() => {
+    loadDashboard();
   }, []);
 
   // Real DB stats
@@ -75,425 +92,164 @@ export default function AdminDashboardPage() {
       }))
     : [];
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "Delivered":
-        return <span className="px-2.5 py-1 text-xs font-semibold rounded-md bg-[#DCF2DE] text-[#1E743A]">Delivered</span>;
-      case "Out for Delivery":
-        return <span className="px-2.5 py-1 text-xs font-semibold rounded-md bg-[#FFF0D4] text-[#B07212]">Out for Delivery</span>;
-      case "Processing":
-      case "Confirmed":
-      case "Pending":
-        return <span className="px-2.5 py-1 text-xs font-semibold rounded-md bg-[#E1EDFF] text-[#2462BD]">Processing</span>;
-      case "Cancelled":
-        return <span className="px-2.5 py-1 text-xs font-semibold rounded-md bg-[#FFE4E4] text-[#CF2C2C]">Cancelled</span>;
-      default:
-        return <span className="px-2.5 py-1 text-xs font-semibold rounded-md bg-stone-100 text-stone-700">{status}</span>;
-    }
-  };
-
-  // Dynamic sales trend calculation for last 7 days
-  const salesTrendList = data?.salesTrend ?? [];
-  const salesByDate: Record<string, number> = {};
-  salesTrendList.forEach((st: any) => {
-    salesByDate[st.date] = Number(st.revenue || 0);
-  });
-
-  const last7Days: { dateStr: string; label: string; amount: number }[] = [];
-  const today = new Date();
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date(today);
-    d.setDate(today.getDate() - i);
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const dd = String(d.getDate()).padStart(2, "0");
-    const key = `${yyyy}-${mm}-${dd}`;
-    const label = d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-    last7Days.push({
-      dateStr: key,
-      label,
-      amount: salesByDate[key] || 0,
-    });
-  }
-
-  const maxSale = Math.max(...last7Days.map((d) => d.amount), 500);
-  const yTicks = [
-    { label: `${Math.round(maxSale)}`, y: 30 },
-    { label: `${Math.round(maxSale * 0.75)}`, y: 85 },
-    { label: `${Math.round(maxSale * 0.5)}`, y: 140 },
-    { label: `${Math.round(maxSale * 0.25)}`, y: 195 },
-  ];
-
-  const chartPoints = last7Days.map((d, index) => {
-    const x = 50 + index * 82;
-    const ratio = maxSale > 0 ? d.amount / maxSale : 0;
-    const y = 200 - ratio * 165;
-    return { x, y, label: d.label, amount: d.amount };
-  });
-
-  const svgPathD = chartPoints.reduce((acc, pt, i, arr) => {
-    if (i === 0) return `M ${pt.x},${pt.y}`;
-    const prev = arr[i - 1];
-    const cp1x = prev.x + (pt.x - prev.x) / 2;
-    const cp1y = prev.y;
-    const cp2x = prev.x + (pt.x - prev.x) / 2;
-    const cp2y = pt.y;
-    return `${acc} C ${cp1x},${cp1y} ${cp2x},${cp2y} ${pt.x},${pt.y}`;
-  }, "");
-
-  const areaPathD = `${svgPathD} L ${chartPoints[chartPoints.length - 1]?.x || 542},200 L ${chartPoints[0]?.x || 50},200 Z`;
+  // Orders not yet on their way are grouped as "Processing" here
+  const statusLabel = (status: string) => (["Confirmed", "Pending"].includes(status) ? "Processing" : status);
 
   return (
-    <div className="space-y-7">
-      {/* Page Title & Date Filter Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-[#14231B]">
-            Admin <span className="text-[#207B4A]">Dashboard</span>
-          </h1>
-          <p className="text-sm text-[#66766B] mt-1">
-            Overview of your store&apos;s inventory, orders and sales.
+    <div className="space-y-5">
+      {/* Title band, in the landing page's forest */}
+      <section className="forest-theme relative overflow-hidden rounded-[2rem] px-6 py-7 sm:px-8 sm:py-8">
+        <div className="forest-aurora pointer-events-none absolute left-[75%] top-1/2 h-[220%] w-[60%] -translate-x-1/2 -translate-y-1/2 animate-forest-breathe rounded-[50%] blur-[60px]" />
+        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <span className="block text-[11px] font-bold uppercase tracking-widest text-[var(--forest-muted)]">Store team</span>
+            <h1 className="mt-1.5 font-serif text-4xl tracking-tight sm:text-5xl">
+              Admin <span className="inline-block italic text-[var(--forest-primary-soft)] animate-forest-word-in">dashboard</span>
+            </h1>
+            <p className="mt-2 text-sm text-[var(--forest-muted)]">
+              Overview of your store&apos;s inventory, orders and sales.
+            </p>
+          </div>
+          <p className="inline-flex items-center gap-2 self-start rounded-full border border-white/15 bg-white/[0.07] px-4 py-2 text-sm font-semibold sm:self-auto">
+            <Calendar className="h-4 w-4 text-[var(--forest-primary-soft)]" aria-hidden="true" />
+            <span className="font-normal text-[var(--forest-muted)]">Today</span> {todayFormatted}
           </p>
         </div>
+      </section>
 
-        {/* Date Selector Pill */}
-        <div className="flex items-center gap-3 bg-white border border-[#E9E2D5] rounded-2xl px-4 py-2.5 shadow-xs self-start sm:self-auto cursor-pointer hover:border-stone-300 transition-colors">
-          <Calendar className="w-4 h-4 text-[#4A5D50]" />
-          <div className="flex flex-col text-left">
-            <span className="text-[10px] uppercase font-bold text-[#7D8F82] tracking-wider leading-none">Today</span>
-            <span className="text-xs font-semibold text-[#14231B] leading-tight">
-              {todayFormatted}
-            </span>
-          </div>
-          <ChevronDown className="w-3.5 h-3.5 text-[#7D8F82] ml-1" />
-        </div>
-      </div>
-
-      {/* 4 KPI Top Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        {/* Total Products */}
-        <div className="bg-white rounded-3xl p-6 border border-[#EBE4D6] shadow-xs flex items-center gap-5">
-          <div className="w-14 h-14 rounded-2xl bg-[#E6F3E6] flex items-center justify-center shrink-0">
-            <ShoppingCart className="w-6 h-6 text-[#207B4A]" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-medium text-[#66766B]">Total Products</p>
-            <p className="text-2xl font-black text-[#14231B] mt-0.5">{totalProducts}</p>
-            <div className="flex items-center gap-1.5 mt-1.5 text-xs text-[#66766B]">
-              <span className="flex items-center text-[#207B4A] font-semibold">
-                ↑ +12%
-              </span>
-              <span>vs last week</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Total Orders */}
-        <div className="bg-white rounded-3xl p-6 border border-[#EBE4D6] shadow-xs flex items-center gap-5">
-          <div className="w-14 h-14 rounded-2xl bg-[#FEEFEA] flex items-center justify-center shrink-0">
-            <Box className="w-6 h-6 text-[#E45E36]" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-medium text-[#66766B]">Total Orders</p>
-            <p className="text-2xl font-black text-[#14231B] mt-0.5">{totalOrders}</p>
-            <div className="flex items-center gap-1.5 mt-1.5 text-xs text-[#66766B]">
-              <span className="flex items-center text-[#207B4A] font-semibold">
-                ↑ +18%
-              </span>
-              <span>vs last week</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Total Customers */}
-        <div className="bg-white rounded-3xl p-6 border border-[#EBE4D6] shadow-xs flex items-center gap-5">
-          <div className="w-14 h-14 rounded-2xl bg-[#EBF3FE] flex items-center justify-center shrink-0">
-            <Users className="w-6 h-6 text-[#3173DC]" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-medium text-[#66766B]">Total Customers</p>
-            <p className="text-2xl font-black text-[#14231B] mt-0.5">{totalCustomers}</p>
-            <div className="flex items-center gap-1.5 mt-1.5 text-xs text-[#66766B]">
-              <span className="flex items-center text-[#207B4A] font-semibold">
-                ↑ +10%
-              </span>
-              <span>vs last week</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Total Revenue */}
-        <div className="bg-white rounded-3xl p-6 border border-[#EBE4D6] shadow-xs flex items-center gap-5">
-          <div className="w-14 h-14 rounded-2xl bg-[#FDEDE9] flex items-center justify-center shrink-0">
-            <span className="text-2xl font-extrabold text-[#D94F3D]">₹</span>
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-medium text-[#66766B]">Total Revenue</p>
-            <p className="text-2xl font-black text-[#14231B] mt-0.5">₹{totalRevenue}</p>
-            <div className="flex items-center gap-1.5 mt-1.5 text-xs text-[#66766B]">
-              <span className="flex items-center text-[#207B4A] font-semibold">
-                ↑ +18%
-              </span>
-              <span>vs last week</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Row 2: Sales Overview Chart (left) & Low Stock Products (right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Sales Overview Chart */}
-        <div className="lg:col-span-7 bg-white rounded-3xl p-6 border border-[#EBE4D6] shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-base font-bold text-[#14231B]">Sales Overview</h2>
-            <div className="flex items-center gap-1.5 bg-[#FAF7F2] border border-[#EAE2D4] px-3 py-1.5 rounded-full text-xs font-medium text-[#4A5D50] cursor-pointer">
-              <span>{salesRange}</span>
-              <ChevronDown className="w-3.5 h-3.5" />
-            </div>
+      {error ? (
+        <Card>
+          <ErrorState title="Could not load the dashboard" message={error} onRetry={loadDashboard} />
+        </Card>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            <StatCard tone="forest" label="Total Revenue" value={`₹${totalRevenue}`} icon="₹" trend="↑ +18%" trendLabel="vs last week" loading={loading} />
+            <StatCard label="Total Orders" value={totalOrders} icon={<Box />} trend="↑ +18%" trendLabel="vs last week" loading={loading} />
+            <StatCard label="Total Customers" value={totalCustomers} icon={<Users />} trend="↑ +10%" trendLabel="vs last week" loading={loading} />
+            <StatCard tone="peach" label="Total Products" value={totalProducts} icon={<ShoppingCart />} trend="↑ +12%" trendLabel="vs last week" loading={loading} />
           </div>
 
-          {/* SVG Line Chart */}
-          <div className="w-full h-56 relative pt-2">
-            <svg viewBox="0 0 600 230" className="w-full h-full overflow-visible">
-              <defs>
-                <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#207B4A" stopOpacity="0.25" />
-                  <stop offset="100%" stopColor="#207B4A" stopOpacity="0.0" />
-                </linearGradient>
-              </defs>
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            <Card className="flex flex-col lg:col-span-7">
+              <CardHeader title="Sales Overview" description="Daily revenue, last 7 days" />
+              {loading ? (
+                <div role="status" aria-label="Loading sales" className="mx-5 mb-5 h-56 animate-pulse rounded-2xl bg-[#F1ECE2]/70" />
+              ) : (
+                <SalesTrendChart salesTrend={data?.salesTrend ?? []} />
+              )}
+            </Card>
 
-              {/* Horizontal Grid lines & Dynamic Y labels */}
-              {yTicks.map((tick, i) => (
-                <React.Fragment key={i}>
-                  <line x1="30" y1={tick.y} x2="570" y2={tick.y} stroke="#F0EBE1" strokeWidth="1" />
-                  <text x="2" y={tick.y + 4} className="text-[10px] fill-[#8B9B90]">
-                    {tick.label}
-                  </text>
-                </React.Fragment>
-              ))}
+            <Card className="lg:col-span-5">
+              <CardHeader title="Low Stock Products" action={<CardLink href="/admin/management">View All</CardLink>} />
+              {loading ? (
+                <LoadingState label="Loading low stock products..." rows={3} />
+              ) : (
+                <Table minWidth={420}>
+                  <THead>
+                    <Th>Product</Th>
+                    <Th className="text-right">Stock</Th>
+                    <Th className="text-right">Reorder at</Th>
+                    <Th className="text-right">Status</Th>
+                  </THead>
+                  <TBody>
+                    {lowStockProducts.length === 0 ? (
+                      <TableMessage colSpan={4}>
+                        <EmptyState icon={PackageCheck} title="All products are adequately stocked." />
+                      </TableMessage>
+                    ) : (
+                      lowStockProducts.map((p: any, i: number) => {
+                        const name = p.productName || p.name;
+                        const currentStock = p.currentStock ?? p.stock;
+                        const reorderLevel = p.reorderLevel ?? p.reorder;
+                        const img = p.imageUrl || p.image || "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=100&q=80";
 
-              {/* Area fill */}
-              <path d={areaPathD} fill="url(#chartGradient)" />
-
-              {/* Trend Line */}
-              <path
-                d={svgPathD}
-                fill="none"
-                stroke="#207B4A"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-
-              {/* Points */}
-              {chartPoints.map((pt, i) => (
-                <g key={i}>
-                  <circle cx={pt.x} cy={pt.y} r="4" fill="#207B4A" stroke="#FFFFFF" strokeWidth="2" />
-                  <text x={pt.x} y="222" textAnchor="middle" className="text-[11px] fill-[#7D8F82]">
-                    {pt.label}
-                  </text>
-                </g>
-              ))}
-            </svg>
-          </div>
-        </div>
-
-        {/* Low Stock Products */}
-        <div className="lg:col-span-5 bg-white rounded-3xl p-6 border border-[#EBE4D6] shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-base font-bold text-[#14231B]">Low Stock Products</h2>
-            <Link
-              href="/admin/management"
-              className="text-xs font-semibold text-[#207B4A] hover:underline"
-            >
-              View All
-            </Link>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="text-[#7D8F82] border-b border-[#F0EBE1] font-medium text-left">
-                  <th className="pb-2.5 font-medium">Product</th>
-                  <th className="pb-2.5 text-center font-medium">Current Stock</th>
-                  <th className="pb-2.5 text-center font-medium">Reorder Level</th>
-                  <th className="pb-2.5 text-right font-medium">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#F6F2EC]">
-                {lowStockProducts.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="py-6 text-center text-[#7D8F82]">
-                      All products are adequately stocked.
-                    </td>
-                  </tr>
-                ) : (
-                  lowStockProducts.map((p: any, i: number) => {
-                    const name = p.productName || p.name;
-                    const currentStock = p.currentStock ?? p.stock;
-                    const reorderLevel = p.reorderLevel ?? p.reorder;
-                    const img = p.imageUrl || p.image || "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=100&q=80";
-
-                    return (
-                      <tr key={i} className="hover:bg-[#FAF7F2]/60 transition-colors">
-                        <td className="py-2.5 flex items-center gap-2.5">
-                          <img
-                            src={img}
-                            alt={name}
-                            className="w-7 h-7 rounded-md object-contain bg-stone-50 border border-stone-200"
-                          />
-                          <span className="font-semibold text-[#14231B] truncate max-w-[140px]">{name}</span>
-                        </td>
-                        <td className="py-2.5 text-center font-bold text-[#D94F3D]">{currentStock}</td>
-                        <td className="py-2.5 text-center text-[#5A6C60]">{reorderLevel}</td>
-                        <td className="py-2.5 text-right">
-                          <span className="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-[#FCEAEA] text-[#D94F3D]">
-                            Low Stock
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      {/* Row 3: Recent Orders Table (left) & Quick Actions (right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Recent Orders Table */}
-        <div className="lg:col-span-7 bg-white rounded-3xl p-6 border border-[#EBE4D6] shadow-xs">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-base font-bold text-[#14231B]">Recent Orders</h2>
-            <Link
-              href="/admin/orders"
-              className="text-xs font-semibold text-[#207B4A] hover:underline"
-            >
-              View All
-            </Link>
+                        return (
+                          <Tr key={i}>
+                            <Td className="py-2">
+                              <div className="flex items-center gap-2.5">
+                                <Thumb src={img} alt="" />
+                                <span className="max-w-[150px] truncate font-semibold text-stone-900" title={name}>{name}</span>
+                              </div>
+                            </Td>
+                            <Td className="py-2 text-right font-bold text-[#9C2F1B]">{currentStock}</Td>
+                            <Td className="py-2 text-right">{reorderLevel}</Td>
+                            <Td className="py-2 text-right">
+                              <StockBadge low />
+                            </Td>
+                          </Tr>
+                        );
+                      })
+                    )}
+                  </TBody>
+                </Table>
+              )}
+            </Card>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead>
-                <tr className="text-[#7D8F82] border-b border-[#F0EBE1] font-medium">
-                  <th className="pb-3 font-medium">Order ID</th>
-                  <th className="pb-3 font-medium">Customer</th>
-                  <th className="pb-3 text-center font-medium">Items</th>
-                  <th className="pb-3 font-medium">Total Amount</th>
-                  <th className="pb-3 text-center font-medium">Status</th>
-                  <th className="pb-3 text-right font-medium">Date</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#F6F2EC]">
-                {recentOrders.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="py-8 text-center text-[#7D8F82]">
-                      No orders placed yet.
-                    </td>
-                  </tr>
-                ) : (
-                  recentOrders.map((order: any, idx: number) => (
-                    <tr key={idx} className="hover:bg-[#FAF7F2]/60 transition-colors">
-                      <td className="py-3 font-bold text-[#14231B]">{order.id}</td>
-                      <td className="py-3 font-medium text-[#14231B]">{order.customer}</td>
-                      <td className="py-3 text-center text-[#5A6C60]">{order.items}</td>
-                      <td className="py-3 font-bold text-[#14231B]">{order.amount}</td>
-                      <td className="py-3 text-center">{getStatusBadge(order.status)}</td>
-                      <td className="py-3 text-right text-[#7D8F82]">{order.date}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+          <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+            <Card className="lg:col-span-7">
+              <CardHeader title="Recent Orders" action={<CardLink href="/admin/orders">View All</CardLink>} />
+              {loading ? (
+                <LoadingState label="Loading recent orders..." rows={4} />
+              ) : (
+                <Table minWidth={640}>
+                  <THead>
+                    <Th>Order ID</Th>
+                    <Th>Customer</Th>
+                    <Th className="text-right">Items</Th>
+                    <Th className="text-right">Total Amount</Th>
+                    <Th>Status</Th>
+                    <Th className="text-right">Date</Th>
+                  </THead>
+                  <TBody>
+                    {recentOrders.length === 0 ? (
+                      <TableMessage colSpan={6}>
+                        <EmptyState icon={ShoppingBag} title="No orders placed yet." />
+                      </TableMessage>
+                    ) : (
+                      recentOrders.map((order: any, idx: number) => (
+                        <Tr key={idx}>
+                          <Td className="font-semibold text-stone-900">{order.id}</Td>
+                          <Td className="font-medium text-stone-900">{order.customer}</Td>
+                          <Td className="text-right">{order.items}</Td>
+                          <Td className="text-right font-semibold text-stone-900">{order.amount}</Td>
+                          <Td>
+                            <StatusBadge status={statusLabel(order.status)} />
+                          </Td>
+                          <Td className="whitespace-nowrap text-right text-xs text-stone-500">{order.date}</Td>
+                        </Tr>
+                      ))
+                    )}
+                  </TBody>
+                </Table>
+              )}
+            </Card>
 
-        {/* Quick Actions Grid (2x2) */}
-        <div className="lg:col-span-5 bg-white rounded-3xl p-6 border border-[#EBE4D6] shadow-xs flex flex-col justify-between">
-          <h2 className="text-base font-bold text-[#14231B] mb-4">Quick Actions</h2>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            {/* Manage Products */}
-            <Link
-              href="/admin/management"
-              className="flex items-center justify-between p-4 rounded-2xl border border-[#EDE5D6] hover:border-[#207B4A]/40 hover:bg-[#FAF7F2] transition-all group shadow-2xs"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#E6F3E6] flex items-center justify-center shrink-0">
-                  <PackageCheck className="w-5 h-5 text-[#207B4A]" />
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-[#14231B] group-hover:text-[#207B4A]">
-                    Manage Products
-                  </p>
-                  <p className="text-[11px] text-[#7D8F82]">Add, update or remove products</p>
-                </div>
+            <Card className="lg:col-span-5">
+              <CardHeader title="Quick Actions" />
+              <div className="grid grid-cols-1 gap-2.5 px-5 pb-5 sm:grid-cols-2">
+                {QUICK_ACTIONS.map(({ href, icon: Icon, title, text }) => (
+                  <Link
+                    key={title}
+                    href={href}
+                    className="group flex items-center gap-3 rounded-2xl border border-stone-200/80 bg-[#FAF7F2] p-3.5 transition-colors hover:border-[#215E3F]/40 hover:bg-[#EFF5ED] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E4D38]"
+                  >
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#E7F2E4] text-[#1E4D38] transition-colors group-hover:bg-[#1E4D38] group-hover:text-white">
+                      <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-stone-900">{title}</span>
+                      <span className="block text-xs text-stone-500">{text}</span>
+                    </span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-stone-400 transition-transform group-hover:translate-x-0.5 group-hover:text-[#1E4D38]" aria-hidden="true" />
+                  </Link>
+                ))}
               </div>
-              <ChevronRight className="w-4 h-4 text-stone-400 group-hover:text-[#207B4A] group-hover:translate-x-0.5 transition-all" />
-            </Link>
-
-            {/* Update Inventory */}
-            <Link
-              href="/admin/management"
-              className="flex items-center justify-between p-4 rounded-2xl border border-[#EDE5D6] hover:border-[#E45E36]/40 hover:bg-[#FAF7F2] transition-all group shadow-2xs"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#FFF2EA] flex items-center justify-center shrink-0">
-                  <RotateCcw className="w-5 h-5 text-[#E45E36]" />
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-[#14231B] group-hover:text-[#E45E36]">
-                    Update Inventory
-                  </p>
-                  <p className="text-[11px] text-[#7D8F82]">Restock or modify stock levels</p>
-                </div>
-              </div>
-              <ChevronRight className="w-4 h-4 text-stone-400 group-hover:text-[#E45E36] group-hover:translate-x-0.5 transition-all" />
-            </Link>
-
-            {/* View Orders */}
-            <Link
-              href="/admin/orders"
-              className="flex items-center justify-between p-4 rounded-2xl border border-[#EDE5D6] hover:border-[#3173DC]/40 hover:bg-[#FAF7F2] transition-all group shadow-2xs"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#EBF3FE] flex items-center justify-center shrink-0">
-                  <FileSpreadsheet className="w-5 h-5 text-[#3173DC]" />
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-[#14231B] group-hover:text-[#3173DC]">
-                    View Orders
-                  </p>
-                  <p className="text-[11px] text-[#7D8F82]">Track and manage all orders</p>
-                </div>
-              </div>
-              <ChevronRight className="w-4 h-4 text-stone-400 group-hover:text-[#3173DC] group-hover:translate-x-0.5 transition-all" />
-            </Link>
-
-            {/* View Reports */}
-            <Link
-              href="/admin/reports"
-              className="flex items-center justify-between p-4 rounded-2xl border border-[#EDE5D6] hover:border-[#8E44AD]/40 hover:bg-[#FAF7F2] transition-all group shadow-2xs"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#F6EEFA] flex items-center justify-center shrink-0">
-                  <BarChart3 className="w-5 h-5 text-[#8E44AD]" />
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-[#14231B] group-hover:text-[#8E44AD]">
-                    View Reports
-                  </p>
-                  <p className="text-[11px] text-[#7D8F82]">Sales, inventory and customer insights</p>
-                </div>
-              </div>
-              <ChevronRight className="w-4 h-4 text-stone-400 group-hover:text-[#8E44AD] group-hover:translate-x-0.5 transition-all" />
-            </Link>
+            </Card>
           </div>
-        </div>
-      </div>
+        </>
+      )}
     </div>
   );
 }

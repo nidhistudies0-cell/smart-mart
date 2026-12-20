@@ -12,6 +12,8 @@ interface ProductToolbarProps {
   onViewModeChange: (val: ViewMode) => void;
   onOpenMobileFilters?: () => void;
   activeFilterCount?: number;
+  /** Show only the count beside the controls, for pages that have their own heading (admin). */
+  compact?: boolean;
 }
 
 export function ProductToolbar({
@@ -22,6 +24,7 @@ export function ProductToolbar({
   onViewModeChange,
   onOpenMobileFilters,
   activeFilterCount = 0,
+  compact = false,
 }: ProductToolbarProps) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
@@ -42,19 +45,29 @@ export function ProductToolbar({
   ];
 
   return (
-    <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-8 sm:mb-10">
+    <div
+      className={`flex justify-between ${
+        compact ? "flex-wrap items-center gap-3" : "flex-col md:flex-row md:items-end gap-5 mb-8 sm:mb-10"
+      }`}
+    >
       {/* Left: Eyebrow and Heading */}
-      <div>
-        <span className="text-xs sm:text-sm font-bold tracking-widest uppercase text-stone-500 block mb-2 sm:mb-3">
-          The shop
-        </span>
-        <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold text-stone-900 tracking-tight leading-tight">
-          All <span className="text-[#215E3F] font-serif italic font-medium tracking-normal">Products</span>
-        </h1>
-        <p className="mt-2 text-sm sm:text-base text-stone-500">
-          {totalCount} {totalCount === 1 ? "product" : "products"} picked fresh for you.
+      {compact ? (
+        <p className="text-sm font-semibold text-stone-600">
+          {totalCount} {totalCount === 1 ? "product" : "products"}
         </p>
-      </div>
+      ) : (
+        <div>
+          <span className="text-xs sm:text-sm font-bold tracking-widest uppercase text-stone-500 block mb-2 sm:mb-3">
+            The shop
+          </span>
+          <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold text-stone-900 tracking-tight leading-tight">
+            All <span className="text-[#215E3F] font-serif italic font-medium tracking-normal">Products</span>
+          </h1>
+          <p className="mt-2 text-sm sm:text-base text-stone-500">
+            {totalCount} {totalCount === 1 ? "product" : "products"} picked fresh for you.
+          </p>
+        </div>
+      )}
 
       {/* Right Controls: Count, Sort Dropdown, View Toggle, Mobile Filter Button */}
       <div className="flex items-center flex-wrap sm:flex-nowrap gap-2 sm:gap-3 self-start md:self-end">

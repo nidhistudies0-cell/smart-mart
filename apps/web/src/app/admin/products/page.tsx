@@ -7,7 +7,8 @@ import { ProductGrid } from "@/components/store/ProductGrid";
 import { Pagination } from "@/components/store/Pagination";
 import { useCatalog } from "@/lib/catalog";
 import { SortOption, ViewMode } from "@/types/store";
-import { X, Filter, Package } from "lucide-react";
+import { X, Filter } from "lucide-react";
+import { Card, ErrorState, LoadingState, PageHeader, SearchInput } from "@/components/admin/ui";
 
 const ITEMS_PER_PAGE = 10;
 
@@ -124,19 +125,14 @@ export default function AdminProductsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-[#14231B]">
-            Products <span className="text-[#207B4A]">Catalog</span>
-          </h1>
-          <p className="text-sm text-[#66766B] mt-1">
-            Live product catalog from the database, including inactive products.
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="The shop"
+        title="Products"
+        accent="catalog"
+        description="Live product catalog from the database, including inactive products."
+      />
 
-      <div className="flex flex-col lg:flex-row gap-8 items-start">
+      <div className="flex flex-col lg:flex-row gap-6 items-start">
         {/* Left Sidebar Filters - Desktop */}
         <div className="hidden lg:block w-72 shrink-0 sticky top-24">
           <ProductFilters
@@ -164,20 +160,17 @@ export default function AdminProductsPage() {
         </div>
 
         {/* Right Main Content */}
-        <div className="flex-1 w-full space-y-6">
+        <div className="flex-1 w-full min-w-0 space-y-4">
           {/* Search bar inside admin catalog */}
-          <div className="relative">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => handleSearch(e.target.value)}
-              placeholder="Search products in catalog..."
-              className="w-full px-4 py-2.5 bg-white border border-[#EAE2D4] rounded-2xl text-xs sm:text-sm text-[#14231B] placeholder:text-[#9AA79E] focus:outline-none focus:ring-2 focus:ring-[#207B4A]/20 focus:border-[#207B4A] shadow-2xs"
-            />
-          </div>
+          <SearchInput
+            value={searchQuery}
+            onChange={(e) => handleSearch(e.target.value)}
+            placeholder="Search products in catalog..."
+          />
 
           {/* Toolbar */}
           <ProductToolbar
+            compact
             totalCount={filteredProducts.length}
             sortBy={sortBy}
             onSortByChange={(val: SortOption) => {
@@ -191,8 +184,16 @@ export default function AdminProductsPage() {
           />
 
           {/* Product Grid / List */}
-          {loading && <p className="text-sm text-[#66766B] py-12 text-center">Loading products...</p>}
-          {error && <p className="text-sm text-red-600 py-12 text-center">Could not load products: {error}</p>}
+          {loading && (
+            <Card>
+              <LoadingState label="Loading products..." rows={6} />
+            </Card>
+          )}
+          {error && (
+            <Card>
+              <ErrorState title="Could not load products" message={error} />
+            </Card>
+          )}
           {!loading && !error && <ProductGrid
             products={paginatedProducts}
             viewMode={viewMode}
@@ -221,12 +222,13 @@ export default function AdminProductsPage() {
 
           <div className="relative ml-auto w-full max-w-xs h-full bg-[#FAF7F2] shadow-xl flex flex-col p-6 overflow-y-auto">
             <div className="flex items-center justify-between pb-4 border-b border-stone-200">
-              <h2 className="text-lg font-bold text-stone-800 flex items-center gap-2">
+              <h2 className="font-serif text-xl text-stone-900 flex items-center gap-2">
                 <Filter className="w-5 h-5 text-[#1E4D38]" />
                 Filters
               </h2>
               <button
                 onClick={() => setMobileFiltersOpen(false)}
+                aria-label="Close filters"
                 className="p-1 rounded-full text-stone-500 hover:text-stone-800 hover:bg-stone-200/50"
               >
                 <X className="w-5 h-5" />

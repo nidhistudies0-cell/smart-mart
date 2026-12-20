@@ -1,27 +1,20 @@
 "use client";
 
 import React, { useEffect, useState, useMemo } from "react";
-import { 
-  Package, 
-  AlertTriangle, 
-  Layers, 
-  Users, 
-  Search, 
-  ChevronDown, 
-  Edit2, 
-  Trash2, 
-  Upload, 
-  Check, 
-  X,
-  Plus
-} from "lucide-react";
+import { AlertTriangle, Edit2, Layers, Package, Trash2, Upload, Users } from "lucide-react";
 import { fetchApi } from "@/lib/api";
+import {
+  Button, Card, CardHeader, checkboxClass, EmptyState, ErrorState, Field, FormCard, IconButton, inputClass,
+  LoadingState, PageHeader, SearchInput, Select, StatCard, StockBadge, Table, TableMessage, TBody, Td, Th, THead,
+  Thumb, Tr,
+} from "@/components/admin/ui";
 
 export default function AdminManagementPage() {
   const [products, setProducts] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [suppliers, setSuppliers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState("");
@@ -51,11 +44,16 @@ export default function AdminManagementPage() {
 
   const loadAllData = async () => {
     setLoading(true);
+    setError("");
+    const failed = (err: any) => {
+      setError(err.message);
+      return [];
+    };
     try {
       const [prods, cats, sups] = await Promise.all([
-        fetchApi<any[]>("/api/products/admin").catch(() => []),
-        fetchApi<any[]>("/api/categories").catch(() => []),
-        fetchApi<any[]>("/api/suppliers").catch(() => []),
+        fetchApi<any[]>("/api/products/admin").catch(failed),
+        fetchApi<any[]>("/api/categories").catch(failed),
+        fetchApi<any[]>("/api/suppliers").catch(failed),
       ]);
 
       setProducts(prods || []);
@@ -220,97 +218,43 @@ export default function AdminManagementPage() {
     }
   };
 
+  // a failed categories or suppliers request still leaves the product table usable
+  const productsFailed = !!error && products.length === 0;
+
   return (
-    <div className="space-y-7">
-      {/* Page Title & Subtitle */}
-      <div>
-        <h1 className="text-3xl font-extrabold tracking-tight text-[#14231B]">
-          Admin <span className="text-[#207B4A]">Management</span>
-        </h1>
-        <p className="text-sm text-[#66766B] mt-1">
-          Manage products and inventory in your store. Add, update or remove products and maintain stock levels.
-        </p>
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow="The shop"
+        title="Admin"
+        accent="management"
+        description="Manage products and inventory in your store. Add, update or remove products and maintain stock levels."
+      />
+
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <StatCard tone="forest" label="Inventory Value" value={productsFailed ? "—" : `₹${totalInventoryValue.toLocaleString("en-IN")}`} icon={<Layers />} loading={loading} />
+        <StatCard label="Total Products" value={productsFailed ? "—" : totalProductsCount} icon={<Package />} loading={loading} />
+        <StatCard label="Total Suppliers" value={totalSuppliersCount} icon={<Users />} loading={loading} />
+        <StatCard tone="peach" label="Low Stock Products" value={productsFailed ? "—" : lowStockCount} icon={<AlertTriangle />} loading={loading} />
       </div>
 
-      {/* 4 Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        {/* Total Products */}
-        <div className="bg-white rounded-3xl p-6 border border-[#EBE4D6] shadow-xs flex items-center gap-5">
-          <div className="w-14 h-14 rounded-2xl bg-[#E6F3E6] flex items-center justify-center shrink-0">
-            <Package className="w-6 h-6 text-[#207B4A]" />
-          </div>
-          <div>
-            <p className="text-xs font-medium text-[#66766B]">Total Products</p>
-            <p className="text-2xl font-black text-[#14231B] mt-0.5">{totalProductsCount}</p>
-          </div>
-        </div>
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+        {/* Product table */}
+        <Card className="lg:col-span-8 xl:col-span-9">
+          <CardHeader title="Product Inventory" description="View and manage all products in your store." />
 
-        {/* Low Stock Products */}
-        <div className="bg-white rounded-3xl p-6 border border-[#EBE4D6] shadow-xs flex items-center gap-5">
-          <div className="w-14 h-14 rounded-2xl bg-[#FEEFEA] flex items-center justify-center shrink-0">
-            <AlertTriangle className="w-6 h-6 text-[#E45E36]" />
-          </div>
-          <div>
-            <p className="text-xs font-medium text-[#66766B]">Low Stock Products</p>
-            <p className="text-2xl font-black text-[#14231B] mt-0.5">{lowStockCount}</p>
-          </div>
-        </div>
-
-        {/* Total Inventory Value */}
-        <div className="bg-white rounded-3xl p-6 border border-[#EBE4D6] shadow-xs flex items-center gap-5">
-          <div className="w-14 h-14 rounded-2xl bg-[#FEF6E9] flex items-center justify-center shrink-0">
-            <Layers className="w-6 h-6 text-[#D9822B]" />
-          </div>
-          <div>
-            <p className="text-xs font-medium text-[#66766B]">Total Inventory Value</p>
-            <p className="text-2xl font-black text-[#14231B] mt-0.5">
-              ₹{totalInventoryValue.toLocaleString("en-IN")}
-            </p>
-          </div>
-        </div>
-
-        {/* Total Suppliers */}
-        <div className="bg-white rounded-3xl p-6 border border-[#EBE4D6] shadow-xs flex items-center gap-5">
-          <div className="w-14 h-14 rounded-2xl bg-[#EBF3FE] flex items-center justify-center shrink-0">
-            <Users className="w-6 h-6 text-[#3173DC]" />
-          </div>
-          <div>
-            <p className="text-xs font-medium text-[#66766B]">Total Suppliers</p>
-            <p className="text-2xl font-black text-[#14231B] mt-0.5">{totalSuppliersCount}</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Grid: Product Inventory Table (Left 7-8 cols) & Add/Edit Form (Right 4-5 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Product Inventory Table */}
-        <div className="lg:col-span-8 bg-white rounded-3xl p-6 border border-[#EBE4D6] shadow-xs space-y-5">
-          <div>
-            <h2 className="text-base font-bold text-[#14231B]">Product Inventory</h2>
-            <p className="text-xs text-[#7D8F82]">View and manage all products in your store.</p>
-          </div>
-
-          {/* Search Bar */}
-          <div className="relative">
-            <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
+          <div className="space-y-3 px-5 pb-4">
+            <SearchInput
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by product name, category or supplier..."
-              className="w-full pl-10 pr-4 py-2 text-xs bg-[#FCFAF7] border border-[#EAE2D4] rounded-full text-[#14231B] placeholder:text-[#9AA79E] focus:outline-none focus:ring-2 focus:ring-[#207B4A]/20 focus:border-[#207B4A] transition-all"
             />
-          </div>
-
-          {/* Filter Pills row */}
-          <div className="flex flex-wrap items-center justify-end gap-2 text-xs">
-            {/* Category Filter */}
-            <div className="relative">
-              <select
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+              <Select
+                pill
+                className="w-full"
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
                 aria-label="Filter by category"
-                className="appearance-none bg-[#FCFAF7] border border-[#EAE2D4] rounded-full px-3.5 py-1.5 pr-7 font-medium text-[#4A5D50] focus:outline-none cursor-pointer"
               >
                 <option value="all">All Categories</option>
                 {categories.map((c) => (
@@ -318,17 +262,13 @@ export default function AdminManagementPage() {
                     {c.categoryName}
                   </option>
                 ))}
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
-
-            {/* Supplier Filter */}
-            <div className="relative">
-              <select
+              </Select>
+              <Select
+                pill
+                className="w-full"
                 value={supplierFilter}
                 onChange={(e) => setSupplierFilter(e.target.value)}
                 aria-label="Filter by supplier"
-                className="appearance-none bg-[#FCFAF7] border border-[#EAE2D4] rounded-full px-3.5 py-1.5 pr-7 font-medium text-[#4A5D50] focus:outline-none cursor-pointer"
               >
                 <option value="all">All Suppliers</option>
                 {suppliers.map((s) => (
@@ -336,253 +276,174 @@ export default function AdminManagementPage() {
                     {s.supplierName}
                   </option>
                 ))}
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
-
-            {/* Status Filter */}
-            <div className="relative">
-              <select
+              </Select>
+              <Select
+                pill
+                className="w-full"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
                 aria-label="Filter by stock status"
-                className="appearance-none bg-[#FCFAF7] border border-[#EAE2D4] rounded-full px-3.5 py-1.5 pr-7 font-medium text-[#4A5D50] focus:outline-none cursor-pointer"
               >
                 <option value="all">All Status</option>
                 <option value="in-stock">In Stock</option>
                 <option value="low-stock">Low Stock</option>
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
-
-            {/* Sort Filter */}
-            <div className="relative">
-              <select
+              </Select>
+              <Select
+                pill
+                className="w-full"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
                 aria-label="Sort products"
-                className="appearance-none bg-[#FCFAF7] border border-[#EAE2D4] rounded-full px-3.5 py-1.5 pr-7 font-medium text-[#4A5D50] focus:outline-none cursor-pointer"
               >
                 <option value="name">Sort by: Name</option>
                 <option value="price-asc">Sort by: Price (Low)</option>
                 <option value="price-desc">Sort by: Price (High)</option>
                 <option value="stock">Sort by: Stock</option>
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </Select>
             </div>
           </div>
 
-          {/* Table */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead>
-                <tr className="text-[#7D8F82] border-b border-[#F0EBE1] font-medium">
-                  <th className="pb-3 w-8">
-                    <input
-                      type="checkbox"
-                      checked={
-                        filteredProducts.length > 0 &&
-                        selectedIds.length === filteredProducts.length
-                      }
-                      onChange={toggleSelectAll}
-                      aria-label="Select all products"
-                      className="rounded border-[#D0C8B8] text-[#207B4A] focus:ring-0 cursor-pointer"
-                    />
-                  </th>
-                  <th className="pb-3 font-medium">Product</th>
-                  <th className="pb-3 font-medium">Category</th>
-                  <th className="pb-3 font-medium">Supplier</th>
-                  <th className="pb-3 font-medium">Price (₹)</th>
-                  <th className="pb-3 text-center font-medium">Current Stock</th>
-                  <th className="pb-3 text-center font-medium">Reorder Level</th>
-                  <th className="pb-3 text-center font-medium">Status</th>
-                  <th className="pb-3 text-center font-medium">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#F6F2EC]">
+          {loading && !products.length ? (
+            <LoadingState label="Loading products..." rows={8} />
+          ) : productsFailed ? (
+            <ErrorState title="Could not load products" message={error} onRetry={loadAllData} />
+          ) : (
+            <Table minWidth={860}>
+              <THead>
+                <Th className="w-8">
+                  <input
+                    type="checkbox"
+                    checked={
+                      filteredProducts.length > 0 &&
+                      selectedIds.length === filteredProducts.length
+                    }
+                    onChange={toggleSelectAll}
+                    aria-label="Select all products"
+                    className={checkboxClass}
+                  />
+                </Th>
+                <Th>Product</Th>
+                <Th>Category</Th>
+                <Th>Supplier</Th>
+                <Th className="text-right">Price (₹)</Th>
+                <Th className="text-right">Stock</Th>
+                <Th className="text-right">Reorder at</Th>
+                <Th>Status</Th>
+                <Th className="text-right">Actions</Th>
+              </THead>
+              <TBody>
                 {filteredProducts.map((p) => {
                   const isLow = Number(p.currentStock ?? 0) <= Number(p.reorderLevel ?? 10);
                   const isSelected = selectedIds.includes(p.productId);
 
                   return (
-                    <tr
-                      key={p.productId}
-                      className={`hover:bg-[#FAF7F2]/70 transition-colors ${
-                        isSelected ? "bg-[#F3F8F3]" : ""
-                      }`}
-                    >
-                      <td className="py-3">
+                    <Tr key={p.productId} selected={isSelected || editingId === p.productId}>
+                      <Td className="py-2">
                         <input
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => toggleSelect(p.productId)}
                           aria-label={`Select product ${p.productName}`}
-                          className="rounded border-[#D0C8B8] text-[#207B4A] focus:ring-0 cursor-pointer"
+                          className={checkboxClass}
                         />
-                      </td>
-                      <td className="py-3">
+                      </Td>
+                      <Td className="py-2">
                         <div className="flex items-center gap-2.5">
-                          <img
+                          <Thumb
                             src={
                               p.imageUrl ||
                               "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=100&q=80"
                             }
-                            alt={p.productName}
-                            className="w-8 h-8 rounded-md object-contain bg-stone-50 border border-stone-200"
+                            alt=""
                           />
                           <div>
-                            <p className="font-semibold text-[#14231B] max-w-[140px] truncate">
+                            <p className="max-w-[160px] truncate font-semibold text-stone-900" title={p.productName}>
                               {p.productName}
                             </p>
-                            {p.packageSize && (
-                              <p className="text-[10px] text-[#7D8F82]">{p.packageSize}</p>
-                            )}
+                            {p.packageSize && <p className="text-xs text-stone-500">{p.packageSize}</p>}
                           </div>
                         </div>
-                      </td>
-                      <td className="py-3 font-medium text-[#4A5D50]">
-                        {p.categoryName || "Grains"}
-                      </td>
-                      <td className="py-3 font-medium text-[#4A5D50]">
-                        {p.supplierName || "Default Supplier"}
-                      </td>
-                      <td className="py-3 font-bold text-[#14231B]">
-                        {parseFloat(p.price || "0")}
-                      </td>
-                      <td
-                        className={`py-3 text-center font-bold ${
-                          isLow ? "text-[#D94F3D]" : "text-[#14231B]"
-                        }`}
-                      >
+                      </Td>
+                      <Td className="max-w-[110px] truncate py-2" title={p.categoryName}>{p.categoryName || "Grains"}</Td>
+                      <Td className="max-w-[110px] truncate py-2" title={p.supplierName}>{p.supplierName || "Default Supplier"}</Td>
+                      <Td className="py-2 text-right font-semibold text-stone-900">{parseFloat(p.price || "0")}</Td>
+                      <Td className={`py-2 text-right font-semibold ${isLow ? "text-[#9C2F1B]" : "text-stone-900"}`}>
                         {p.currentStock ?? 0}
-                      </td>
-                      <td className="py-3 text-center text-[#5A6C60]">
-                        {p.reorderLevel ?? 10}
-                      </td>
-                      <td className="py-3 text-center">
-                        {isLow ? (
-                          <span className="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-[#FCEAEA] text-[#D94F3D]">
-                            Low Stock
-                          </span>
-                        ) : (
-                          <span className="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-[#DCF2DE] text-[#1E743A]">
-                            In Stock
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3 text-center">
-                        <div className="flex items-center justify-center gap-2">
-                          <button
-                            onClick={() => handleEditClick(p)}
-                            title="Edit Product"
-                            className="p-1 rounded-md text-[#5A6C60] hover:text-[#207B4A] hover:bg-[#EAE2D4]/50 transition-colors"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => handleDelete(p.productId)}
-                            title="Delete Product"
-                            className="p-1 rounded-md text-[#D94F3D] hover:bg-[#FCEAEA] transition-colors"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
+                      </Td>
+                      <Td className="py-2 text-right">{p.reorderLevel ?? 10}</Td>
+                      <Td className="py-2">
+                        <StockBadge low={isLow} />
+                      </Td>
+                      <Td className="whitespace-nowrap py-2 text-right">
+                        <IconButton label={`Edit ${p.productName}`} onClick={() => handleEditClick(p)}>
+                          <Edit2 />
+                        </IconButton>
+                        <IconButton danger label={`Delete ${p.productName}`} onClick={() => handleDelete(p.productId)}>
+                          <Trash2 />
+                        </IconButton>
+                      </Td>
+                    </Tr>
                   );
                 })}
                 {filteredProducts.length === 0 && (
-                  <tr>
-                    <td colSpan={9} className="py-8 text-center text-[#7D8F82]">
-                      No products match your search or filter.
-                    </td>
-                  </tr>
+                  <TableMessage colSpan={9}>
+                    <EmptyState icon={Package} title="No products match your search or filter." />
+                  </TableMessage>
                 )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+              </TBody>
+            </Table>
+          )}
+        </Card>
 
-        {/* Right: Add / Edit Product Form Panel */}
-        <div className="lg:col-span-4 bg-white rounded-3xl p-6 border border-[#EBE4D6] shadow-xs">
-          <div className="mb-4">
-            <h2 className="text-base font-bold text-[#14231B]">
-              {editingId ? "Edit Product" : "Add New Product"}
-            </h2>
-            <p className="text-xs text-[#7D8F82]">
-              {editingId
-                ? "Update product details and stock level."
-                : "Enter product details to add to inventory."}
-            </p>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
-            {/* Product Name */}
-            <div>
-              <label className="block font-semibold text-[#14231B] mb-1">
-                Product Name <span className="text-red-500">*</span>
-              </label>
+        {/* Add / edit form */}
+        <div className="lg:col-span-4 xl:col-span-3">
+          <FormCard
+            title={editingId ? "Edit Product" : "Add New Product"}
+            description={
+              editingId ? "Update product details and stock level." : "Enter product details to add to inventory."
+            }
+            editing={editingId}
+          >
+          <form onSubmit={handleSubmit} className="space-y-3.5">
+            <Field label="Product Name" required>
               <input
                 type="text"
                 required
                 value={formData.productName}
                 onChange={(e) => setFormData({ ...formData, productName: e.target.value })}
                 placeholder="Enter product name"
-                className="w-full px-3 py-2 bg-[#FCFAF7] border border-[#EAE2D4] rounded-xl text-[#14231B] placeholder:text-[#9AA79E] focus:outline-none focus:ring-2 focus:ring-[#207B4A]/20 focus:border-[#207B4A]"
+                className={inputClass}
               />
-            </div>
-
-            {/* Category */}
-            <div>
-              <label className="block font-semibold text-[#14231B] mb-1">
-                Category <span className="text-red-500">*</span>
-              </label>
-              <div className="relative">
-                <select
-                  required
-                  value={formData.categoryId}
-                  onChange={(e) => setFormData({ ...formData, categoryId: e.target.value })}
-                  className="w-full appearance-none px-3 py-2 bg-[#FCFAF7] border border-[#EAE2D4] rounded-xl text-[#14231B] focus:outline-none focus:ring-2 focus:ring-[#207B4A]/20 focus:border-[#207B4A] cursor-pointer"
-                >
-                  <option value="" disabled>Select category</option>
-                  {categories.map((c) => (
-                    <option key={c.categoryId} value={c.categoryId}>
-                      {c.categoryName}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
-            </div>
-
-            {/* Supplier */}
-            <div>
-              <label className="block font-semibold text-[#14231B] mb-1">
-                Supplier <span className="text-red-500">*</span>
-              </label>
-              <div className="relative">
-                <select
-                  required
-                  value={formData.supplierId}
-                  onChange={(e) => setFormData({ ...formData, supplierId: e.target.value })}
-                  className="w-full appearance-none px-3 py-2 bg-[#FCFAF7] border border-[#EAE2D4] rounded-xl text-[#14231B] focus:outline-none focus:ring-2 focus:ring-[#207B4A]/20 focus:border-[#207B4A] cursor-pointer"
-                >
-                  <option value="" disabled>Select supplier</option>
-                  {suppliers.map((s) => (
-                    <option key={s.supplierId} value={s.supplierId}>
-                      {s.supplierName}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
-            </div>
-
-            {/* Price */}
-            <div>
-              <label className="block font-semibold text-[#14231B] mb-1">
-                Price (₹) <span className="text-red-500">*</span>
-              </label>
+            </Field>
+            <Field label="Category" required>
+              <Select
+                required
+                value={formData.categoryId}
+                onChange={(e) => setFormData({ ...formData, categoryId: e.target.value })}
+              >
+                <option value="" disabled>Select category</option>
+                {categories.map((c) => (
+                  <option key={c.categoryId} value={c.categoryId}>
+                    {c.categoryName}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Supplier" required>
+              <Select
+                required
+                value={formData.supplierId}
+                onChange={(e) => setFormData({ ...formData, supplierId: e.target.value })}
+              >
+                <option value="" disabled>Select supplier</option>
+                {suppliers.map((s) => (
+                  <option key={s.supplierId} value={s.supplierId}>
+                    {s.supplierName}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Price (₹)" required>
               <input
                 type="number"
                 step="0.01"
@@ -590,87 +451,69 @@ export default function AdminManagementPage() {
                 value={formData.price}
                 onChange={(e) => setFormData({ ...formData, price: e.target.value })}
                 placeholder="Enter price"
-                className="w-full px-3 py-2 bg-[#FCFAF7] border border-[#EAE2D4] rounded-xl text-[#14231B] placeholder:text-[#9AA79E] focus:outline-none focus:ring-2 focus:ring-[#207B4A]/20 focus:border-[#207B4A]"
+                className={inputClass}
               />
-            </div>
-
-            {/* Current Stock */}
-            <div>
-              <label className="block font-semibold text-[#14231B] mb-1">
-                Current Stock <span className="text-red-500">*</span>
-              </label>
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+            <Field label="Current Stock" required>
               <input
                 type="number"
                 required
                 value={formData.currentStock}
                 onChange={(e) => setFormData({ ...formData, currentStock: e.target.value })}
                 placeholder="Enter current stock"
-                className="w-full px-3 py-2 bg-[#FCFAF7] border border-[#EAE2D4] rounded-xl text-[#14231B] placeholder:text-[#9AA79E] focus:outline-none focus:ring-2 focus:ring-[#207B4A]/20 focus:border-[#207B4A]"
+                className={inputClass}
               />
-            </div>
-
-            {/* Reorder Level */}
-            <div>
-              <label className="block font-semibold text-[#14231B] mb-1">
-                Reorder Level <span className="text-red-500">*</span>
-              </label>
+            </Field>
+            <Field label="Reorder Level" required>
               <input
                 type="number"
                 required
                 value={formData.reorderLevel}
                 onChange={(e) => setFormData({ ...formData, reorderLevel: e.target.value })}
                 placeholder="Enter reorder level"
-                className="w-full px-3 py-2 bg-[#FCFAF7] border border-[#EAE2D4] rounded-xl text-[#14231B] placeholder:text-[#9AA79E] focus:outline-none focus:ring-2 focus:ring-[#207B4A]/20 focus:border-[#207B4A]"
+                className={inputClass}
               />
+            </Field>
             </div>
-
-            {/* Expiry Date */}
-            <div>
-              <label className="block font-semibold text-[#14231B] mb-1">Expiry Date</label>
+            <Field label="Expiry Date">
               <input
                 type="date"
                 value={formData.expiryDate}
                 onChange={(e) => setFormData({ ...formData, expiryDate: e.target.value })}
-                className="w-full px-3 py-2 bg-[#FCFAF7] border border-[#EAE2D4] rounded-xl text-[#14231B] focus:outline-none focus:ring-2 focus:ring-[#207B4A]/20 focus:border-[#207B4A]"
+                className={inputClass}
               />
-            </div>
+            </Field>
 
-            {/* Product Image Upload Box */}
             <div>
-              <label className="block font-semibold text-[#14231B] mb-1">Product Image</label>
-              <div className="border border-dashed border-[#D2C8B8] rounded-2xl p-4 bg-[#FCFAF7] flex flex-col items-center justify-center gap-1.5 cursor-pointer hover:bg-[#F8F4EE] transition-colors">
-                <Upload className="w-5 h-5 text-stone-400" />
-                <span className="font-semibold text-stone-800 text-[11px]">Upload image</span>
-                <span className="text-[10px] text-stone-400">PNG, JPG up to 5MB</span>
+              <span className="mb-1.5 block text-xs font-semibold text-stone-700">Product Image</span>
+              <div className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-stone-300 bg-[#FAF7F2] p-4 transition-colors hover:bg-[#F3EEE5]">
+                <Upload className="h-5 w-5 text-stone-400" aria-hidden="true" />
+                <span className="text-xs font-semibold text-stone-800">Upload image</span>
+                <span className="text-[11px] text-stone-500">PNG, JPG up to 5MB</span>
               </div>
               <input
                 type="text"
                 value={formData.imageUrl}
                 onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
                 placeholder="Or paste image URL"
-                className="w-full mt-2 px-3 py-1.5 bg-[#FCFAF7] border border-[#EAE2D4] rounded-xl text-[#14231B] text-[11px] placeholder:text-[#9AA79E] focus:outline-none focus:ring-2 focus:ring-[#207B4A]/20 focus:border-[#207B4A]"
+                aria-label="Product image URL"
+                className={`${inputClass} mt-2`}
               />
             </div>
 
-            {/* Buttons */}
-            <div className="pt-2 flex items-center gap-2">
-              {editingId && (
-                <button
-                  type="button"
-                  onClick={resetForm}
-                  className="flex-1 py-2.5 rounded-xl border border-[#D2C8B8] font-bold text-[#5A6C60] hover:bg-stone-100 transition-colors"
-                >
-                  Cancel
-                </button>
-              )}
-              <button
-                type="submit"
-                className="flex-1 py-2.5 rounded-xl bg-[#207B4A] hover:bg-[#18643B] text-white font-bold transition-colors shadow-xs"
-              >
+            <div className="flex gap-2 pt-1">
+              <Button type="submit" className="flex-1">
                 {editingId ? "Update Product" : "Add Product"}
-              </button>
+              </Button>
+              {editingId && (
+                <Button variant="secondary" onClick={resetForm}>
+                  Cancel
+                </Button>
+              )}
             </div>
           </form>
+          </FormCard>
         </div>
       </div>
     </div>
