@@ -2,11 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { fetchApi } from "@/lib/api";
-import { Package, AlertTriangle, ArrowRight } from "lucide-react";
+import { Package } from "lucide-react";
+import {
+  Button, Card, EmptyState, ErrorState, inlineInputClass, LoadingState, PageHeader, StockBadge, Table, TableMessage,
+  TBody, Td, Th, THead, Tr,
+} from "@/components/admin/ui";
 
 export default function InventoryPage() {
   const [inventory, setInventory] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [editingId, setEditingId] = useState<number | null>(null);
   
   const [stock, setStock] = useState("");
@@ -14,9 +19,13 @@ export default function InventoryPage() {
 
   const loadData = () => {
     setLoading(true);
+    setError("");
     fetchApi<any[]>("/api/inventory")
       .then(setInventory)
-      .catch((err) => console.error(err))
+      .catch((err) => {
+        console.error(err);
+        setError(err.message);
+      })
       .finally(() => setLoading(false));
   };
 
@@ -39,118 +48,105 @@ export default function InventoryPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Inventory Management</h1>
-      </div>
+      <PageHeader
+        eyebrow="Stockroom"
+        title="Inventory"
+        accent="management"
+        description="Current stock against the level where each product needs reordering."
+      />
 
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+      <Card>
         {loading ? (
-          <div className="p-8 text-center text-gray-500">Loading inventory...</div>
+          <LoadingState label="Loading inventory..." />
+        ) : error ? (
+          <ErrorState title="Could not load inventory" message={error} onRetry={loadData} />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="bg-gray-50/50 text-gray-500 text-xs uppercase tracking-wider">
-                <tr>
-                  <th className="px-6 py-4 font-medium">Product</th>
-                  <th className="px-6 py-4 font-medium">Status</th>
-                  <th className="px-6 py-4 font-medium">Current Stock</th>
-                  <th className="px-6 py-4 font-medium">Reorder Level</th>
-                  <th className="px-6 py-4 font-medium text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {inventory.map((inv) => {
-                  const isLowStock = inv.currentStock <= inv.reorderLevel;
-                  const isEditing = editingId === inv.productId;
+          <Table minWidth={720}>
+            <THead>
+              <Th>Product</Th>
+              <Th>Status</Th>
+              <Th>Current Stock</Th>
+              <Th>Reorder Level</Th>
+              <Th className="text-right">Actions</Th>
+            </THead>
+            <TBody>
+              {inventory.map((inv) => {
+                const isLowStock = inv.currentStock <= inv.reorderLevel;
+                const isEditing = editingId === inv.productId;
 
-                  return (
-                    <tr key={inv.productId} className={`hover:bg-gray-50/50 transition-colors ${isLowStock ? 'bg-rose-50/20' : ''}`}>
-                      <td className="px-6 py-4">
-                        <div className="font-medium text-gray-900 flex items-center gap-2">
-                          <Package size={16} className="text-gray-400" />
-                          {inv.productName}
+                return (
+                  <Tr key={inv.productId} selected={isEditing}>
+                    <Td>
+                      <div className="font-semibold text-stone-900">{inv.productName}</div>
+                      <div className="text-xs text-stone-500">{inv.categoryName} • {inv.supplierName}</div>
+                    </Td>
+                    <Td>
+                      <StockBadge low={isLowStock} />
+                    </Td>
+                    <Td>
+                      {isEditing ? (
+                        <input
+                          type="number"
+                          min="0"
+                          value={stock}
+                          onChange={(e) => setStock(e.target.value)}
+                          aria-label={`Current stock of ${inv.productName}`}
+                          className={`${inlineInputClass} w-20`}
+                        />
+                      ) : (
+                        <span className={`font-semibold ${isLowStock ? "text-[#9C2F1B]" : "text-stone-900"}`}>{inv.currentStock}</span>
+                      )}
+                    </Td>
+                    <Td>
+                      {isEditing ? (
+                        <input
+                          type="number"
+                          min="0"
+                          value={reorder}
+                          onChange={(e) => setReorder(e.target.value)}
+                          aria-label={`Reorder level of ${inv.productName}`}
+                          className={`${inlineInputClass} w-20`}
+                        />
+                      ) : (
+                        inv.reorderLevel
+                      )}
+                    </Td>
+                    <Td className="text-right">
+                      {isEditing ? (
+                        <div className="flex justify-end gap-2">
+                          <Button size="sm" onClick={() => handleSave(inv.productId)}>
+                            Save
+                          </Button>
+                          <Button size="sm" variant="secondary" onClick={() => setEditingId(null)}>
+                            Cancel
+                          </Button>
                         </div>
-                        <div className="text-xs text-gray-500 mt-1">{inv.categoryName} • {inv.supplierName}</div>
-                      </td>
-                      <td className="px-6 py-4">
-                        {isLowStock ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-100 text-rose-800">
-                            <AlertTriangle size={12} /> Low Stock
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
-                            In Stock
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-6 py-4">
-                        {isEditing ? (
-                          <input 
-                            type="number" 
-                            min="0"
-                            value={stock} 
-                            onChange={(e) => setStock(e.target.value)}
-                            className="w-20 px-2 py-1 bg-white border border-gray-300 rounded focus:ring-2 focus:ring-indigo-500/20 outline-none"
-                          />
-                        ) : (
-                          <span className={`font-medium ${isLowStock ? 'text-rose-600' : 'text-gray-900'}`}>{inv.currentStock}</span>
-                        )}
-                      </td>
-                      <td className="px-6 py-4">
-                        {isEditing ? (
-                          <input 
-                            type="number" 
-                            min="0"
-                            value={reorder} 
-                            onChange={(e) => setReorder(e.target.value)}
-                            className="w-20 px-2 py-1 bg-white border border-gray-300 rounded focus:ring-2 focus:ring-indigo-500/20 outline-none"
-                          />
-                        ) : (
-                          <span className="text-gray-600">{inv.reorderLevel}</span>
-                        )}
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        {isEditing ? (
-                          <div className="flex justify-end gap-2">
-                            <button 
-                              onClick={() => handleSave(inv.productId)}
-                              className="text-indigo-600 hover:text-indigo-800 text-sm font-medium"
-                            >
-                              Save
-                            </button>
-                            <button 
-                              onClick={() => setEditingId(null)}
-                              className="text-gray-500 hover:text-gray-700 text-sm font-medium"
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        ) : (
-                          <button 
-                            onClick={() => {
-                              setEditingId(inv.productId);
-                              setStock(String(inv.currentStock));
-                              setReorder(String(inv.reorderLevel));
-                            }}
-                            className="text-indigo-600 hover:text-indigo-800 text-sm font-medium flex items-center justify-end gap-1 ml-auto"
-                          >
-                            Update <ArrowRight size={14} />
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-                {inventory.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="px-6 py-8 text-center text-gray-500">No inventory found.</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="soft"
+                          onClick={() => {
+                            setEditingId(inv.productId);
+                            setStock(String(inv.currentStock));
+                            setReorder(String(inv.reorderLevel));
+                          }}
+                        >
+                          Update
+                        </Button>
+                      )}
+                    </Td>
+                  </Tr>
+                );
+              })}
+              {inventory.length === 0 && (
+                <TableMessage colSpan={5}>
+                  <EmptyState icon={Package} title="No inventory found." description="Stock appears here once products are added." />
+                </TableMessage>
+              )}
+            </TBody>
+          </Table>
         )}
-      </div>
+      </Card>
     </div>
   );
 }

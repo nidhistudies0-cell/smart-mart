@@ -49,31 +49,28 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   // Access Denied Screen for non-admin users
   if (accessDenied) {
     return (
-      <div className="min-h-screen bg-[#FAF7F2] flex items-center justify-center p-4">
-        <div className="w-full max-w-md bg-white rounded-[32px] border border-[#EBE4D6] shadow-sm p-8 sm:p-10 text-center space-y-6">
-          <div className="w-16 h-16 rounded-2xl bg-[#FEEFEA] text-[#E45E36] flex items-center justify-center mx-auto">
-            <ShieldAlert className="w-8 h-8" />
-          </div>
+      <div className="forest-theme relative flex min-h-screen items-center justify-center overflow-hidden p-4">
+        <div className="forest-aurora pointer-events-none absolute left-1/2 top-1/2 h-[90%] w-[80%] -translate-x-1/2 -translate-y-1/2 animate-forest-breathe rounded-[50%] blur-[90px]" />
+        <div className="relative w-full max-w-[460px] rounded-[2rem] bg-[#FAF7F2] p-7 text-stone-900 shadow-[0_40px_90px_-30px_rgba(0,0,0,0.65)] sm:p-10">
+          <span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#FBEBDD] text-[#9A4E22]">
+            <ShieldAlert className="h-6 w-6" />
+          </span>
+          <span className="mt-6 block text-xs font-bold uppercase tracking-widest text-stone-500">Store team only</span>
+          <h1 className="mt-2 text-4xl font-extrabold leading-[1.05] tracking-tight">
+            Access <span className="font-serif font-medium italic tracking-normal text-[#215E3F]">restricted</span>
+          </h1>
+          <p className="mt-3 break-words text-sm leading-relaxed text-stone-500">
+            You are currently logged in as{" "}
+            <span className="font-semibold text-stone-900">{session?.user.email || "a standard customer"}</span>. Only
+            authorized store administrators can access this section.
+          </p>
 
-          <div className="space-y-2">
-            <h1 className="text-2xl font-black text-[#14231B] tracking-tight">
-              Access Restricted
-            </h1>
-            <p className="text-xs sm:text-sm text-[#66766B] leading-relaxed">
-              You are currently logged in as{" "}
-              <span className="font-semibold text-[#14231B]">
-                {session?.user.email || "a standard customer"}
-              </span>
-              . Only authorized store administrators can access this section.
-            </p>
-          </div>
-
-          <div className="space-y-2.5 pt-2">
+          <div className="mt-7 space-y-2.5">
             <Link
               href="/"
-              className="w-full py-3 bg-[#207B4A] hover:bg-[#18643B] text-white text-xs sm:text-sm font-bold rounded-2xl flex items-center justify-center gap-2 transition-colors shadow-xs"
+              className="flex w-full items-center justify-center gap-2 rounded-full bg-[#1E4D38] py-3 text-sm font-semibold text-white transition-colors hover:bg-[#163C2B]"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="h-4 w-4" />
               Return to Customer Store
             </Link>
 
@@ -82,9 +79,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 await authClient.signOut();
                 router.push("/admin/login?role=admin");
               }}
-              className="w-full py-2.5 bg-white border border-[#EAE2D4] hover:bg-[#FAF7F2] text-xs font-semibold text-[#C52B2B] rounded-2xl flex items-center justify-center gap-2 transition-colors"
+              className="flex w-full items-center justify-center gap-2 rounded-full border border-stone-200 bg-white py-3 text-sm font-semibold text-stone-800 transition-colors hover:border-stone-300 hover:bg-[#FAF7F2]"
             >
-              <LogOut className="w-4 h-4" />
+              <LogOut className="h-4 w-4" />
               Switch Account / Sign In as Admin
             </button>
           </div>
@@ -95,9 +92,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (loading && !admin) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#FAF7F2] text-[#4A5D52]">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-3 border-[#207B4A] border-t-transparent rounded-full animate-spin" />
+      <div className="flex min-h-screen items-center justify-center bg-[#FAF7F2] text-stone-500">
+        <div role="status" className="flex flex-col items-center gap-3">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#1E4D38] border-t-transparent" />
           <span className="text-sm font-medium">Loading SmartMart Admin...</span>
         </div>
       </div>
@@ -105,11 +102,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF7F2] text-[#14231B] flex flex-col font-sans">
+    <div className="flex min-h-screen flex-col bg-[#FAF7F2] font-sans text-stone-900 selection:bg-[#D3E2D3] selection:text-[#1A4731]">
       <AdminHeader admin={admin} />
-      <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {children}
-      </main>
+      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">{children}</main>
     </div>
   );
 }

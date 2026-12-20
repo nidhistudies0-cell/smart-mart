@@ -2,18 +2,26 @@
 
 import { useEffect, useState } from "react";
 import { fetchApi } from "@/lib/api";
-import { Search, Mail, Phone, MapPin } from "lucide-react";
+import { Mail, MapPin, Phone, Users } from "lucide-react";
+import {
+  Card, EmptyState, ErrorState, LoadingState, PageHeader, SearchInput, Table, TableMessage, TBody, Td, Th, THead, Tr,
+} from "@/components/admin/ui";
 
 export default function CustomersPage() {
   const [customers, setCustomers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [search, setSearch] = useState("");
 
   const loadData = () => {
     setLoading(true);
+    setError("");
     fetchApi<any[]>(`/api/customers${search ? `?search=${encodeURIComponent(search)}` : ""}`)
       .then(setCustomers)
-      .catch((err) => console.error(err))
+      .catch((err) => {
+        console.error(err);
+        setError(err.message);
+      })
       .finally(() => setLoading(false));
   };
 
@@ -26,90 +34,84 @@ export default function CustomersPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Customers</h1>
-        <div className="relative max-w-md w-full sm:w-auto">
-          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-            <Search size={18} className="text-gray-400" />
-          </div>
-          <input
-            type="text"
+      <PageHeader
+        eyebrow="People"
+        title="Your"
+        accent="customers"
+        description="Everyone with a SmartMart account, and how to reach them."
+        actions={
+          <SearchInput
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search customers..."
-            className="w-full sm:w-80 pl-10 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all outline-none text-sm shadow-sm"
+            className="w-full sm:w-80"
           />
-        </div>
-      </div>
+        }
+      />
 
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+      <Card>
         {loading && !customers.length ? (
-          <div className="p-8 text-center text-gray-500">Loading customers...</div>
+          <LoadingState label="Loading customers..." />
+        ) : error ? (
+          <ErrorState title="Could not load customers" message={error} onRetry={loadData} />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="bg-gray-50/50 text-gray-500 text-xs uppercase tracking-wider">
-                <tr>
-                  <th className="px-6 py-4 font-medium">Customer Details</th>
-                  <th className="px-6 py-4 font-medium">Contact</th>
-                  <th className="px-6 py-4 font-medium">Address</th>
-                  <th className="px-6 py-4 font-medium">Joined</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {customers.map((c) => (
-                  <tr key={c.customerId} className="hover:bg-gray-50/50 transition-colors">
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 font-bold">
-                          {c.name.charAt(0).toUpperCase()}
-                        </div>
-                        <div>
-                          <div className="font-medium text-gray-900">{c.name}</div>
-                          <div className="text-xs text-gray-500 mt-0.5">ID: #{c.customerId}</div>
-                        </div>
+          <Table minWidth={760}>
+            <THead>
+              <Th>Customer Details</Th>
+              <Th>Contact</Th>
+              <Th>Address</Th>
+              <Th>Joined</Th>
+            </THead>
+            <TBody>
+              {customers.map((c) => (
+                <Tr key={c.customerId}>
+                  <Td>
+                    <div className="flex items-center gap-3">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#E7F2E4] text-sm font-bold text-[#1E4D38]">
+                        {c.name.charAt(0).toUpperCase()}
+                      </span>
+                      <div>
+                        <div className="font-semibold text-stone-900">{c.name}</div>
+                        <div className="text-xs text-stone-500">ID: #{c.customerId}</div>
                       </div>
-                    </td>
-                    <td className="px-6 py-4 space-y-1">
-                      <div className="flex items-center gap-2 text-gray-600">
-                        <Mail size={14} className="text-gray-400" /> {c.email}
+                    </div>
+                  </Td>
+                  <Td className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <Mail className="h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden="true" /> {c.email}
+                    </div>
+                    {c.phone && (
+                      <div className="flex items-center gap-2">
+                        <Phone className="h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden="true" /> {c.phone}
                       </div>
-                      {c.phone && (
-                        <div className="flex items-center gap-2 text-gray-600">
-                          <Phone size={14} className="text-gray-400" /> {c.phone}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 text-gray-600 max-w-xs truncate">
-                      {c.address ? (
-                        <div className="flex items-start gap-2">
-                          <MapPin size={16} className="text-gray-400 mt-0.5 shrink-0" />
-                          <span className="truncate">{c.address}</span>
-                        </div>
-                      ) : (
-                        <span className="text-gray-400 italic">No address provided</span>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 text-gray-500">
-                      {new Date(c.createdAt).toLocaleDateString()}
-                    </td>
-                  </tr>
-                ))}
-                {customers.length === 0 && (
-                  <tr>
-                    <td colSpan={4} className="px-6 py-12 text-center">
-                      <div className="flex flex-col items-center justify-center text-gray-500 space-y-3">
-                        <Search size={32} className="text-gray-300" />
-                        <p>No customers found matching "{search}"</p>
+                    )}
+                  </Td>
+                  <Td className="max-w-xs">
+                    {c.address ? (
+                      <div className="flex items-center gap-2">
+                        <MapPin className="h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden="true" />
+                        <span className="truncate" title={c.address}>{c.address}</span>
                       </div>
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                    ) : (
+                      <span className="text-stone-500">No address provided</span>
+                    )}
+                  </Td>
+                  <Td className="whitespace-nowrap">{new Date(c.createdAt).toLocaleDateString()}</Td>
+                </Tr>
+              ))}
+              {customers.length === 0 && (
+                <TableMessage colSpan={4}>
+                  <EmptyState
+                    icon={Users}
+                    title={search ? `No customers found matching "${search}"` : "No customers yet"}
+                    description={search ? "Try a different search." : "Shoppers appear here once they sign up."}
+                  />
+                </TableMessage>
+              )}
+            </TBody>
+          </Table>
         )}
-      </div>
+      </Card>
     </div>
   );
 }

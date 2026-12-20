@@ -2,7 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { fetchApi } from "@/lib/api";
-import { Plus, Edit2, Trash2 } from "lucide-react";
+import { Edit2, LayoutGrid, Trash2 } from "lucide-react";
+import {
+  Button, Card, EmptyState, ErrorState, Field, FormCard, IconButton, inputClass, LoadingState, PageHeader, Table,
+  TableMessage, TBody, Td, Th, THead, Tr,
+} from "@/components/admin/ui";
 
 export default function CategoriesPage() {
   const [categories, setCategories] = useState<any[]>([]);
@@ -13,6 +17,7 @@ export default function CategoriesPage() {
 
   const loadCategories = () => {
     setLoading(true);
+    setError("");
     fetchApi<any[]>("/api/categories")
       .then(setCategories)
       .catch((err) => setError(err.message))
@@ -57,96 +62,78 @@ export default function CategoriesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Categories</h1>
-      </div>
+      <PageHeader
+        eyebrow="The shop"
+        title="Product"
+        accent="categories"
+        description="The aisles shoppers browse on the storefront."
+      />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
           {loading ? (
-            <div className="p-8 text-center text-gray-500">Loading categories...</div>
+            <LoadingState label="Loading categories..." />
           ) : error ? (
-            <div className="p-8 text-center text-red-500">{error}</div>
+            <ErrorState title="Could not load categories" message={error} onRetry={loadCategories} />
           ) : (
-            <table className="w-full text-sm text-left">
-              <thead className="bg-gray-50/50 text-gray-500 text-xs uppercase tracking-wider">
-                <tr>
-                  <th className="px-6 py-4 font-medium">ID</th>
-                  <th className="px-6 py-4 font-medium">Name</th>
-                  <th className="px-6 py-4 font-medium text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
+            <Table minWidth={320}>
+              <THead>
+                <Th className="w-20">ID</Th>
+                <Th>Name</Th>
+                <Th className="text-right">Actions</Th>
+              </THead>
+              <TBody>
                 {categories.map((cat) => (
-                  <tr key={cat.categoryId} className="hover:bg-gray-50/50 transition-colors">
-                    <td className="px-6 py-4 font-medium text-gray-900">#{cat.categoryId}</td>
-                    <td className="px-6 py-4 text-gray-900">{cat.categoryName}</td>
-                    <td className="px-6 py-4 text-right space-x-3">
-                      <button 
+                  <Tr key={cat.categoryId} selected={isEditing?.categoryId === cat.categoryId}>
+                    <Td className="text-stone-500">#{cat.categoryId}</Td>
+                    <Td className="font-semibold text-stone-900">{cat.categoryName}</Td>
+                    <Td className="whitespace-nowrap text-right">
+                      <IconButton
+                        label={`Edit ${cat.categoryName}`}
                         onClick={() => { setIsEditing(cat); setCategoryName(cat.categoryName); }}
-                        className="text-indigo-600 hover:text-indigo-900 p-1 transition-colors"
                       >
-                        <Edit2 size={18} />
-                      </button>
-                      <button 
-                        onClick={() => handleDelete(cat.categoryId)}
-                        className="text-red-600 hover:text-red-900 p-1 transition-colors"
-                      >
-                        <Trash2 size={18} />
-                      </button>
-                    </td>
-                  </tr>
+                        <Edit2 />
+                      </IconButton>
+                      <IconButton danger label={`Delete ${cat.categoryName}`} onClick={() => handleDelete(cat.categoryId)}>
+                        <Trash2 />
+                      </IconButton>
+                    </Td>
+                  </Tr>
                 ))}
                 {categories.length === 0 && (
-                  <tr>
-                    <td colSpan={3} className="px-6 py-8 text-center text-gray-500">No categories found.</td>
-                  </tr>
+                  <TableMessage colSpan={3}>
+                    <EmptyState icon={LayoutGrid} title="No categories found." description="Add your first one with the form." />
+                  </TableMessage>
                 )}
-              </tbody>
-            </table>
+              </TBody>
+            </Table>
           )}
-        </div>
+        </Card>
 
-        <div>
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden sticky top-6">
-            <div className="p-6 border-b border-gray-100 bg-gray-50/50">
-              <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
-                {isEditing ? <Edit2 size={20} className="text-indigo-600"/> : <Plus size={20} className="text-indigo-600"/>}
-                {isEditing ? "Edit Category" : "Add New Category"}
-              </h2>
-            </div>
-            <div className="p-6">
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Category Name</label>
-                  <input
-                    type="text"
-                    value={categoryName}
-                    onChange={(e) => setCategoryName(e.target.value)}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-lg focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all outline-none"
-                    required
-                  />
-                </div>
-                <div className="pt-2 flex gap-3">
-                  <button
-                    type="submit"
-                    className="flex-1 bg-indigo-600 text-white font-medium py-2.5 rounded-lg hover:bg-indigo-700 focus:ring-4 focus:ring-indigo-500/20 transition-all"
-                  >
-                    {isEditing ? "Save Changes" : "Create"}
-                  </button>
-                  {isEditing && (
-                    <button
-                      type="button"
-                      onClick={() => { setIsEditing(null); setCategoryName(""); }}
-                      className="px-4 py-2.5 bg-gray-100 text-gray-700 font-medium rounded-lg hover:bg-gray-200 transition-all"
-                    >
-                      Cancel
-                    </button>
-                  )}
-                </div>
-              </form>
-            </div>
-          </div>
+        <div className="lg:sticky lg:top-24">
+          <FormCard title={isEditing ? "Edit Category" : "Add New Category"} editing={isEditing?.categoryId}>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <Field label="Category Name">
+                <input
+                  type="text"
+                  value={categoryName}
+                  onChange={(e) => setCategoryName(e.target.value)}
+                  className={inputClass}
+                  required
+                />
+              </Field>
+              <div className="flex gap-2 pt-1">
+                <Button type="submit" className="flex-1">
+                  {isEditing ? "Save Changes" : "Create"}
+                </Button>
+                {isEditing && (
+                  <Button variant="secondary" onClick={() => { setIsEditing(null); setCategoryName(""); }}>
+                    Cancel
+                  </Button>
+                )}
+              </div>
+            </form>
+          </FormCard>
         </div>
       </div>
     </div>
